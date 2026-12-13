@@ -722,7 +722,7 @@ theorem sunny_classification (n k : Nat) (hn : 3 <= n) :
 
 \subsection{The dependency chain}
 
-The formal proof is organized bottom-up. Each lemma is compiled and checked before it is used by the next one. The investigation reported 32 verified registered supporting goals out of 33, in addition to the verified final target. The final theorem's dependency cone uses only the relevant subset; the compiled source still contains the other declarations, and registered goals are not a count of Lean declarations. The main chain is:
+The formal proof is organized bottom-up. Each lemma is compiled and checked before it is used by the next one. The investigation reported 32 verified registered supporting goals out of 33, in addition to the verified final target. The final theorem's dependency cone uses only the relevant subset. The assembled \texttt{main.lean} contains inline copies of the lemmas on that path, while the other verified declarations remain in separate files in \texttt{lean/}; registered goals are not a count of Lean declarations. The main chain is:
 
 \begin{center}
 \footnotesize
@@ -878,7 +878,7 @@ theorem sunny_classification (n k : Nat) (hn : 3 <= n) :
 \end{lstlisting}
 
 \noindent
-The full source, including all auxiliary lemmas and the three constructions, is in \texttt{lean/main.lean}. simp.AI reported that it compiled against Mathlib without \texttt{sorry}.
+The full source of the assembled proof, including the auxiliary lemmas and the three constructions used by \texttt{sunny\_classification}, is in \texttt{lean/main.lean}. simp.AI reported that it compiled against Mathlib without \texttt{sorry}.
 
 \section*{Appendix B: The verified constructions in Lean form}
 
