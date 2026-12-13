@@ -1,6 +1,6 @@
 # simp.AI-IMO-2025-p1
 
-The frozen target is verified (`runtime_target_check: passed`). Here is the result.
+The frozen target is verified (`runtime_target_check: passed`). Here is the result. Refer to lean folder for complete lean files 
 
 ## Answer
 
