@@ -58,7 +58,7 @@
 \maketitle
 
 \begin{abstract}
-We solve Problem~1 of the 2025 International Mathematical Olympiad: there exists an $n$-line cover of the staircase $T_n=\{(a,b)\in\Z^2:a,b\ge 1,\ a+b\le n+1\}$ with exactly $k$ sunny lines if and only if $k\in\{0,1,3\}$ (for every $n\ge 3$). The proof has three conceptual parts. First, the non-sunny lines are classified as horizontal, vertical, or parallel to $x+y=0$, and exact occupation lemmas show that the horizontal lines occupy precisely rows $1,\dots,h$, the vertical lines precisely columns $1,\dots,v$, and the diagonal lines precisely the top $d$ levels. Second, for $k=2$ the residual corner consists of three points, any two of which share a row, a column, or a level; two sunny lines cannot cover them. Third, for $k\ge 4$ the same residual corner is a triangle of $k(k+1)/2$ cells, and a sunny line can carry at most $(k+1)/2$ of them. The even case contradicts the count immediately; in the odd case equality is forced and the extreme cell of the triangle is impossible. All steps have been formalized in Lean~4 with Mathlib. simp.AI reported successful compilation of the exact frozen target. The experiment used autonomous proof construction with external solution retrieval prohibited; the reported verification has not been independently reproduced for this paper. We also describe how the proof was found, including the routes that failed and the formalization issues that reshaped the argument.
+We solve Problem~1 of the 2025 International Mathematical Olympiad: there exists an $n$-line cover of the staircase $T_n=\{(a,b)\in\Z^2:a,b\ge 1,\ a+b\le n+1\}$ with exactly $k$ sunny lines if and only if $k\in\{0,1,3\}$ (for every $n\ge 3$). The proof has three conceptual parts. First, the non-sunny lines are classified as horizontal, vertical, or parallel to $x+y=0$, and exact occupation lemmas show that the horizontal lines occupy precisely rows $1,\dots,h$, the vertical lines precisely columns $1,\dots,v$, and the diagonal lines precisely the top $d$ levels. Second, for $k=2$ the residual corner consists of three points, any two of which share a row, a column, or a level; two sunny lines cannot cover them. Third, for $k\ge 4$ the same residual corner is a triangle of $k(k+1)/2$ cells, and a sunny line can carry at most $(k+1)/2$ of them. The even case contradicts the count immediately; in the odd case equality is forced and the extreme cell of the triangle is impossible. All steps have been formalized in Lean~4 with Mathlib. simp.AI reported successful compilation of the exact frozen target. The experiment used autonomous proof construction with external solution retrieval prohibited; the supplied source has since been rebuilt against the pinned Lean/Mathlib environment recorded in Section~\ref{sec:repro}, while the original runtime target check remains a reported result. We also describe how the proof was found, including the routes that failed and the formalization issues that reshaped the argument.
 \end{abstract}
 
 \tableofcontents
@@ -828,13 +828,20 @@ The public Compfiles formalization~\cite{compfiles} uses Mathlib's affine-subspa
 
 These comparisons were made after the investigation and did not inform the proof. They concern mathematical structure and formal representation, not measured performance. No controlled timing comparison, token-level similarity analysis or independent cross-compilation was performed. A different argument from Aristotle does not establish that the mathematical proof is new to the literature.
 
-\section{Code availability and reproducibility}
-The project makes the Lean source and accompanying paper available through its reported public repository~\cite{simpcode,simppaper}. The final answer identifies \texttt{sunny\_classification} as the checked theorem. It reports a successful Lean exit status and a passed runtime target check. The source artifact can be inspected independently; neither an independent clean rebuild nor a transitive axiom audit was performed in preparing this revision.
+\section{Code availability and reproducibility}\label{sec:repro}
+The project makes the Lean source and accompanying paper available through its reported public repository~\cite{simpcode,simppaper}. The final answer identifies \texttt{sunny\_classification} as the checked theorem. It reports a successful Lean exit status and a passed runtime target check. The source artifact has been rebuilt independently against the pinned environment below; a transitive axiom audit was not performed in preparing this revision.
 
-To reproduce the result, obtain the repository, use its matching Lean toolchain and Mathlib revision, and, from a configured Lake project with Mathlib available, check the complete assembled source. For example, if the assembled file is at \texttt{lean/main.lean} relative to that project root:
+The repository includes a pinned Lake project in \texttt{lean/}: \texttt{lean-toolchain} fixes Lean \texttt{v4.37.0-rc1}, and \texttt{lakefile.toml} and \texttt{lake-manifest.json} fix Mathlib at commit
+\begin{center}
+\texttt{\small 31ce06eaadf4a200c0e1407c5f10953cf606b8f8}
+\end{center}
+\noindent From \texttt{lean/}, fetch the prebuilt Mathlib oleans and compile the assembled source:
 \begin{lstlisting}
-lake env lean lean/main.lean
+cd lean
+lake exe cache get
+lake env lean main.lean
 \end{lstlisting}
+If the cache is unavailable, run \texttt{lake build} first. A clean build of \texttt{main.lean} in this environment succeeds with exit code 0; the only diagnostics are three \texttt{push\_neg} deprecation warnings.
 For an axiom audit, append the following command to a copy of the assembled source and run Lean on that copy:
 \begin{lstlisting}
 #print axioms sunny_classification
@@ -843,7 +850,7 @@ Inspect the complete transitive axiom list for unapproved axioms, in particular 
 \begin{center}
 \texttt{\small f056c85462c18aec753593ef778555df97095db0c16365e0fdd90f8849672890}
 \end{center}
-\noindent This identifies the supplied text, not an independently authenticated runtime certificate or repository file. The Lean source is in repository commit \texttt{fab3a42}, and the file \texttt{lean/main.lean} in that commit has the same SHA-256 as the final-answer code block. The exact Lean toolchain version, Mathlib revision and independent axiom-audit output were not recorded in the supplied artifacts; they should be added before a fully reproducible release. The public repository contains the Lean sources but not a pinned Lake project or Mathlib revision, so the commands above are illustrative and require a matching environment.
+\noindent This identifies the supplied text, not an independently authenticated runtime certificate or repository file. The Lean source is in repository commit \texttt{fab3a42}, and the file \texttt{lean/main.lean} in that commit has the same SHA-256 as the final-answer code block. The Lean toolchain and Mathlib revision are pinned in the repository as above; an independent axiom-audit output was not recorded and should be added before a fully reproducible release. The build command above was run from the repository's \texttt{lean/} directory with that pinned environment.
 
 \section{Limitations and research implications}
 This experiment reports a formally verified solution to one IMO problem. It does not establish general IMO performance, global mathematical novelty, or superiority over another reasoning system. The restriction on web retrieval does not exclude exposure to the problem or related solutions during model training. Moreover, the contributions of the base model, orchestration, verification, persistence, and computational budget have not been isolated by ablation. A stronger empirical assessment would evaluate multiple problems, including unseen tasks, under matched model and resource conditions, with independent verification of all final artifacts.
