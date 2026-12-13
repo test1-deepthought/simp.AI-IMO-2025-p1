@@ -1,6 +1,6 @@
 # Autonomous Mathematical Problem Solving with Formal Verification
 
-simp.AI and the 2025 International Mathematical Olympiad
+simp.AI and the 2025 International Mathematical Olympiad Problem #1
 
 13 December 2026
 
