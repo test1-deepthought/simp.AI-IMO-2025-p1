@@ -1,0 +1,907 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Sunny Lines: A Complete Solution and Lean 4 Formalization of IMO 2025 Problem 1},
+  pdfauthor={simp.AI},
+  pdfsubject={IMO 2025 Problem 1}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\T}{\mathcal{T}}
+\newcommand{\Hclass}{\mathcal{H}}
+\newcommand{\Vclass}{\mathcal{V}}
+\newcommand{\Dclass}{\mathcal{D}}
+\newcommand{\R}{\mathcal{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Rr}{\mathbb{R}}
+\newcommand{\Sunny}{\operatorname{Sunny}}
+\newcommand{\Adm}{\operatorname{SunnyAdmissible}}
+
+\title{\textbf{Sunny Lines}\\[3pt]
+\large A Complete Solution and Lean~4 Formalization of IMO 2025 Problem 1}
+\author{simp.AI}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We solve Problem~1 of the 2025 International Mathematical Olympiad: there exists an $n$-line cover of the staircase $T_n=\{(a,b)\in\Z^2:a,b\ge 1,\ a+b\le n+1\}$ with exactly $k$ sunny lines if and only if $k\in\{0,1,3\}$ (for every $n\ge 3$). The proof has three conceptual parts. First, the non-sunny lines are classified as horizontal, vertical, or parallel to $x+y=0$, and exact occupation lemmas show that the horizontal lines occupy precisely rows $1,\dots,h$, the vertical lines precisely columns $1,\dots,v$, and the diagonal lines precisely the top $d$ levels. Second, for $k=2$ the residual corner consists of three points, any two of which share a row, a column, or a level; two sunny lines cannot cover them. Third, for $k\ge 4$ the same residual corner is a triangle of $k(k+1)/2$ cells, and a sunny line can carry at most $(k+1)/2$ of them. The even case contradicts the count immediately; in the odd case equality is forced and the extreme cell of the triangle is impossible. All steps have been formalized in Lean~4 with Mathlib. simp.AI reported successful compilation of the exact frozen target. The experiment used autonomous proof construction with external solution retrieval prohibited; the reported verification has not been independently reproduced for this paper. We also describe how the proof was found, including the routes that failed and the formalization issues that reshaped the argument.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction}
+
+\subsection*{The problem}
+
+A line in the plane is called \emph{sunny} if it is not parallel to any of the $x$-axis, the $y$-axis, and the line $x+y=0$. Let $n\ge 3$ be a given integer. Determine all nonnegative integers $k$ such that there exist $n$ distinct lines in the plane satisfying both of the following:
+\begin{itemize}[leftmargin=2em]
+\item for all positive integers $a$ and $b$ with $a+b\le n+1$, the point $(a,b)$ is on at least one of the lines;
+\item exactly $k$ of the $n$ lines are sunny.
+\end{itemize}
+
+Write
+\[
+T_n=\{(a,b)\in\Z^2: a\ge 1,\ b\ge 1,\ a+b\le n+1\}
+\]
+for the staircase of lattice points that must be covered. Thus $|T_n|=n(n+1)/2$.
+
+\begin{theorem}[Classification]\label{thm:main}
+For every $n\ge 3$, an $n$-line cover of $T_n$ with exactly $k$ sunny lines exists if and only if
+\[
+k\in\{0,1,3\}.
+\]
+\end{theorem}
+
+The rest of the paper proves Theorem~\ref{thm:main}. Section~\ref{sec:constructions} gives the three constructions. Section~\ref{sec:staircase} introduces the line representation and the three classes of non-sunny lines. Section~\ref{sec:occupation} proves the exact occupation lemmas. Section~\ref{sec:two} rules out $k=2$. Section~\ref{sec:three} proves $k\le 3$. Section~\ref{sec:assembly} assembles the classification. Section~\ref{sec:found} narrates how the proof was found. Section~\ref{sec:lean} describes the Lean~4 formalization. Section~\ref{sec:discussion} discusses the structure of the argument.
+
+\subsection*{The shape of the proof}
+
+The proof separates two kinds of information.
+\begin{enumerate}[leftmargin=2em]
+\item \emph{Incidence.} A sunny line meets every row, every column, and every level $a+b=s$ in at most one point. More generally, a line with $P\ne0$ meets a row at most once, a line with $Q\ne0$ meets a column at most once, and a line with $P+Q\ne0$ meets a level at most once.
+\item \emph{Occupation.} A counting (injection) argument shows that the non-sunny lines of each type occupy an initial segment of the staircase: the $h$ horizontal lines are exactly the rows $1,\dots,h$, the $v$ vertical lines are exactly the columns $1,\dots,v$, and the $d$ diagonal lines are exactly the levels $n-d+2,\dots,n+1$.
+\end{enumerate}
+Once these two facts are available, the problem reduces to a finite combinatorial question in the residual corner above row $h$ and to the right of column $v$. For $k=2$ that corner has three points; for general $k$ it is a triangle of $k(k+1)/2$ cells. The final counting argument on that triangle is the new ingredient that rules out all $k\ge4$.
+
+\section{The three constructions}\label{sec:constructions}
+
+We work with the convention that $T_n$ is covered by $n$ distinct lines. The constructions for $k=0,1,3$ are explicit.
+
+\subsection*{$k=0$: all lines non-sunny}
+Take the $n-1$ vertical lines
+\[
+x=1,\ x=2,\ \dots,\ x=n-1
+\]
+and the horizontal line $y=1$. These are $n$ distinct lines, none is sunny. Every point $(a,b)\in T_n$ has $a\le n$; if $a\le n-1$ it lies on $x=a$, and if $a=n$ then $b=1$ and it lies on $y=1$. Hence $k=0$ is attainable.
+
+\subsection*{$k=1$: one sunny line}
+Take the sunny line $x=y$ and the $n-1$ diagonal lines
+\[
+x+y=3,\ x+y=4,\ \dots,\ x+y=n+1.
+\]
+These are $n$ distinct lines, and exactly $x=y$ is sunny. For $(a,b)\in T_n$: if $a=b$, the point lies on $x=y$; if $a\ne b$, then $s=a+b$ satisfies $3\le s\le n+1$ because $a,b\ge1$ and $a\ne b$, so the point lies on $x+y=s$. Hence $k=1$ is attainable.
+
+\subsection*{$k=3$: three sunny lines}
+The construction is slightly less symmetric. Take the three sunny lines
+\begin{align}
+\ell_0&:\ x-y=n-3,\label{eq:l0}\\
+\ell_1&:\ 2x+y=2n-1,\label{eq:l1}\\
+\ell_2&:\ x+2y=n+2,\label{eq:l2}
+\end{align}
+and the $n-3$ vertical lines
+\[
+x=1,\ x=2,\ \dots,\ x=n-3.
+\]
+(When $n=3$ there are no vertical lines.) The three lines $\ell_0,\ell_1,\ell_2$ have normal directions $(1,-1)$, $(2,1)$, and $(1,2)$; they are pairwise non-parallel, and each is sunny because $P$, $Q$, and $P+Q$ are all nonzero:
+\[
+\ell_0:\ (P,Q)=(1,1),\qquad
+\ell_1:\ (P,Q)=(2,-1),\qquad
+\ell_2:\ (P,Q)=(1,-2).
+\]
+The vertical lines are non-sunny. Thus exactly three lines are sunny.
+
+It remains to check the cover. Let $(a,b)\in T_n$, so $a,b\ge1$ and $a+b\le n+1$. If $a\le n-3$, the point lies on the vertical line $x=a$. Otherwise $a\in\{n-2,n-1,n\}$, and the bound $a+b\le n+1$ leaves only the following cases:
+\[
+\begin{array}{c|c|c}
+(a,b) & \text{covering line} & \text{check}\\
+\hline
+(n-2,1) & \ell_0 & (n-2)-1=n-3\\
+(n-2,2) & \ell_2 & (n-2)+2\cdot2=n+2\\
+(n-2,3) & \ell_1 & 2(n-2)+3=2n-1\\
+(n-1,1) & \ell_1 & 2(n-1)+1=2n-1\\
+(n-1,2) & \ell_0 & (n-1)-2=n-3\\
+(n,1) & \ell_2 & n+2\cdot1=n+2
+\end{array}
+\]
+Hence every point of $T_n$ is covered, and $k=3$ is attainable.
+
+\begin{remark}
+The construction shows that $k=3$ is attainable for every $n\ge3$, including $n=3$, where it uses exactly the three sunny lines and no vertical line.
+\end{remark}
+
+\section{The staircase and the three classes of non-sunny lines}\label{sec:staircase}
+
+\subsection{Line representation}
+
+Represent a line by a triple $(P,Q,C)\ne(0,0,0)$:
+\[
+\ell_{P,Q,C}=\{(x,y)\in\Rr^2: Px-Qy+C=0\}.
+\]
+We always assume $(P,Q)\ne(0,0)$, so the line is well formed. The choice of sign in front of $Q$ is convenient:
+\begin{itemize}[leftmargin=2em]
+\item $P=0$: the line is horizontal, because $-Qy+C=0$ with $Q\ne0$ gives $y=C/Q$.
+\item $Q=0$: the line is vertical, because $Px+C=0$ with $P\ne0$ gives $x=-C/P$.
+\item $P+Q=0$: the line is parallel to $x+y=0$. Indeed, a direction vector of $\ell_{P,Q,C}$ is $(Q,P)$; it is parallel to $(1,-1)$ exactly when $P+Q=0$.
+\end{itemize}
+Thus a line is \emph{sunny} exactly when
+\[
+P\ne0,\qquad Q\ne0,\qquad P+Q\ne0.
+\]
+Two triples represent the same line exactly when they are nonzero scalar multiples of one another; this is the distinctness condition used in the formal statement.
+
+\begin{definition}
+For a family of $n$ lines covering $T_n$, let
+\[
+\Hclass=\{i: P_i=0\},\qquad
+\Vclass=\{i: Q_i=0\},\qquad
+\Dclass=\{i: P_i+Q_i=0\},
+\]
+and write $h=|\Hclass|$, $v=|\Vclass|$, $d=|\Dclass|$.
+\end{definition}
+
+The three classes are pairwise disjoint. For example, $P=0$ and $Q=0$ would give the zero normal $(0,0)$; $P=0$ and $P+Q=0$ give $Q=0$; and $Q=0$ and $P+Q=0$ give $P=0$. A line is non-sunny exactly when it lies in $\Hclass\cup\Vclass\cup\Dclass$. Hence:
+
+\begin{lemma}[Count of the three classes]\label{lem:hvd}
+With exactly $k$ sunny lines,
+\[
+h+v+d=n-k.
+\]
+\end{lemma}
+
+\begin{proof}
+The $n-k$ non-sunny lines are partitioned by the three disjoint classes $\Hclass,\Vclass,\Dclass$.
+\end{proof}
+
+\subsection{Incidence}
+
+The following elementary facts are used repeatedly. They are the only place where the numerical values of $P,Q,C$ enter.
+
+\begin{lemma}[Incidence]\label{lem:incidence}
+Let $\ell=\ell_{P,Q,C}$.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item If $P\ne0$, then $\ell$ meets every horizontal row $y=b$ in at most one point.
+\item If $Q\ne0$, then $\ell$ meets every vertical column $x=a$ in at most one point.
+\item If $P+Q\ne0$, then $\ell$ meets every level $x+y=s$ in at most one point.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) If $Px_1-Qb+C=Px_2-Qb+C=0$, subtract to get $P(x_1-x_2)=0$, hence $x_1=x_2$.
+
+(ii) If $Pa-Qy_1+C=Pa-Qy_2+C=0$, subtract to get $Q(y_1-y_2)=0$, hence $y_1=y_2$.
+
+(iii) If $Pa_1-Qb_1+C=Pa_2-Qb_2+C=0$ and $a_1+b_1=a_2+b_2$, subtract the equations and use $b_2-b_1=a_1-a_2$:
+\[
+P(a_1-a_2)=Q(b_1-b_2)=-Q(a_1-a_2),
+\]
+so $(P+Q)(a_1-a_2)=0$. Since $P+Q\ne0$, $a_1=a_2$ and then $b_1=b_2$.
+\end{proof}
+
+In particular, a sunny line meets each row, each column, and each level in at most one point. We shall also use the lemma for non-sunny lines in the class where the relevant coefficient is nonzero: a non-horizontal line has $P\ne0$ and meets each row at most once; a non-vertical line has $Q\ne0$ and meets each column at most once; a non-diagonal line has $P+Q\ne0$ and meets each level at most once.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.82]
+  % lattice points of T_6
+  \foreach \a in {1,...,6}{
+    \foreach \b in {1,...,6}{
+      \pgfmathparse{\a+\b<=7?1:0}
+      \ifnum\pgfmathresult=1
+        \fill[black!45] (\a,\b) circle (1.9pt);
+      \fi
+    }
+  }
+  % row 1 (horizontal)
+  \draw[blue!70!black,very thick] (1,1)--(6,1);
+  \foreach \a in {1,...,6}{\fill[blue!70!black] (\a,1) circle (2.4pt);}
+  % column 1 (vertical)
+  \draw[green!55!black,very thick] (1,1)--(1,6);
+  \foreach \b in {2,...,6}{\fill[green!55!black] (1,\b) circle (2.4pt);}
+  % levels 6 and 7 (diagonal lines)
+  \draw[orange!85!black,very thick] (1,5)--(5,1);
+  \draw[orange!85!black,very thick,dashed] (1,6)--(6,1);
+  % residual points
+  \foreach \p in {(2,2),(3,2),(2,3)}{\fill[red!85!black] \p circle (4pt);}
+  \node[below left,font=\scriptsize,red!85!black] at (2,2) {$P_1$};
+  \node[below right,font=\scriptsize,red!85!black] at (3,2) {$P_2$};
+  \node[above left,font=\scriptsize,red!85!black] at (2,3) {$P_3$};
+  % axes
+  \draw[-{Latex[length=2.5mm]}] (0,0)--(7.2,0) node[right] {$a$};
+  \draw[-{Latex[length=2.5mm]}] (0,0)--(0,7.2) node[above] {$b$};
+  \foreach \a in {1,...,6}{\node[below,font=\scriptsize] at (\a,0.05) {$\a$};}
+  \foreach \b in {1,...,6}{\node[left,font=\scriptsize] at (0.05,\b) {$\b$};}
+  % legend
+  \node[draw,fill=white,align=left,font=\scriptsize,inner sep=3pt] at (9.1,3.4) {%
+    \textcolor{blue!70!black}{\rule{10pt}{2pt}} horizontal (row 1)\\[1pt]
+    \textcolor{green!55!black}{\rule{10pt}{2pt}} vertical (column 1)\\[1pt]
+    \textcolor{orange!85!black}{\rule{10pt}{2pt}} diagonal (levels 6,7)\\[1pt]
+    \textcolor{red!85!black}{$\bullet$} residual points\\[2pt]
+    $P_1=(v+1,h+1)$\\
+    $P_2=(v+2,h+1)$\\
+    $P_3=(v+1,h+2)$};
+\end{tikzpicture}
+\caption{The staircase $T_6$ with $h=v=1$ and $d=2$, hence $k=2$. The blue row and the green column are the unique horizontal and vertical lines. The two orange levels are the diagonal lines; they occupy levels $n-d+2=6$ and $n+1=7$. The three red points $(v+1,h+1)$, $(v+2,h+1)$, $(v+1,h+2)$ lie outside every non-sunny line, so they must lie on the two sunny lines. Any two of them share a row, a column, or a level.}
+\label{fig:staircase}
+\end{figure}
+
+\section{Exact occupation of rows, columns, and levels}\label{sec:occupation}
+
+In this section we prove that the three classes of non-sunny lines occupy the initial segments of the staircase. The proofs are injection arguments; no geometry beyond Lemma~\ref{lem:incidence} is needed. Throughout, $h,v,d\le n$, since each is the size of a subset of the $n$ lines.
+
+\subsection{Row capacity}
+
+\begin{lemma}[Row capacity]\label{lem:rowcap}
+Let $1\le b\le n$. Suppose no horizontal line of the family contains a point of row $b$ (equivalently, row $b$ is not one of the horizontal lines). Then
+\[
+n+1-b\le n-h.
+\]
+\end{lemma}
+
+\begin{proof}
+The points $(1,b),(2,b),\dots,(n+1-b,b)$ all lie in $T_n$. Since no horizontal line contains a point of row $b$, each of these points lies on one of the $n-h$ non-horizontal lines. A non-horizontal line has $P\ne0$, so by Lemma~\ref{lem:incidence}(i) it meets row $b$ in at most one point. Therefore the map
+\[
+a\longmapsto \text{a non-horizontal line through }(a,b)
+\]
+is injective from $\{1,\dots,n+1-b\}$ into the set of $n-h$ non-horizontal lines. Hence $n+1-b\le n-h$.
+\end{proof}
+
+\begin{corollary}[Horizontal occupation]\label{cor:rowsexact}
+The horizontal lines occupy exactly the rows $1,2,\dots,h$. Consequently, every point of $T_n$ that lies on a horizontal line has second coordinate at most $h$.
+\end{corollary}
+
+\begin{proof}
+Let $R\subseteq\{1,\dots,n\}$ be the set of rows containing a point of a horizontal line. A horizontal line is a whole row, and distinct horizontal lines are distinct parallel rows. Hence the rows in $R$ correspond to distinct horizontal lines, so $|R|\le h$.
+
+We claim $\{1,\dots,h\}\subseteq R$. Suppose $c\in\{1,\dots,h\}$ and $c\notin R$. Applying Lemma~\ref{lem:rowcap} to row $c$ gives
+\[
+n+1-c\le n-h,
+\]
+so $c\ge h+1$, contradicting $c\le h$. Thus $\{1,\dots,h\}\subseteq R$. Since $|R|\le h$, we get $R=\{1,\dots,h\}$.
+\end{proof}
+
+\subsection{Column capacity}
+
+The same argument with the coordinates exchanged gives the following.
+
+\begin{lemma}[Column capacity]\label{lem:colcap}
+Let $1\le a\le n$. Suppose no vertical line of the family contains a point of column $a$. Then
+\[
+n+1-a\le n-v.
+\]
+\end{lemma}
+
+\begin{proof}
+The points $(a,1),(a,2),\dots,(a,n+1-a)$ lie in $T_n$. Each lies on a non-vertical line. A non-vertical line has $Q\ne0$, so it meets column $a$ in at most one point. Injecting the $n+1-a$ points into the $n-v$ non-vertical lines gives $n+1-a\le n-v$.
+\end{proof}
+
+\begin{corollary}[Vertical occupation]\label{cor:colsexact}
+The vertical lines occupy exactly the columns $1,2,\dots,v$. Consequently, every point of $T_n$ that lies on a vertical line has first coordinate at most $v$.
+\end{corollary}
+
+\begin{proof}
+As for Corollary~\ref{cor:rowsexact}, with Lemma~\ref{lem:colcap} in place of Lemma~\ref{lem:rowcap}.
+\end{proof}
+
+\subsection{Level capacity}
+
+\begin{lemma}[Level capacity]\label{lem:diagcap}
+Let $2\le s\le n+1$. Suppose no diagonal line (a line with $P+Q=0$) contains a point of level $s$. Then
+\[
+s-1\le n-d.
+\]
+\end{lemma}
+
+\begin{proof}
+The level $x+y=s$ contains the $s-1$ points $(1,s-1),(2,s-2),\dots,(s-1,1)$, all in $T_n$. Each lies on a non-diagonal line. A non-diagonal line has $P+Q\ne0$, so it meets level $s$ in at most one point. Injecting the $s-1$ points into the $n-d$ non-diagonal lines gives $s-1\le n-d$.
+\end{proof}
+
+\begin{corollary}[Diagonal occupation]\label{cor:diagsexact}
+The diagonal lines occupy exactly the levels
+\[
+n-d+2,\ n-d+3,\ \dots,\ n+1.
+\]
+Consequently, every point of $T_n$ that lies on a diagonal line has level $a+b\ge n-d+2$.
+\end{corollary}
+
+\begin{proof}
+Let $S\subseteq\{2,\dots,n+1\}$ be the set of levels containing a point of a diagonal line. A diagonal line is parallel to $x+y=0$, hence is itself a level $x+y=\sigma$; distinct diagonal lines give distinct levels. Thus $|S|\le d$.
+
+We claim $\{n-d+2,\dots,n+1\}\subseteq S$. Suppose $s\in\{n-d+2,\dots,n+1\}$ and $s\notin S$. By Lemma~\ref{lem:diagcap},
+\[
+s-1\le n-d,
+\]
+so $s\le n-d+1$, contradicting $s\ge n-d+2$. Hence the whole interval $\{n-d+2,\dots,n+1\}$, which has $d$ elements, is contained in $S$. Since $|S|\le d$, we get $S=\{n-d+2,\dots,n+1\}$.
+\end{proof}
+
+\subsection{The residual corner}
+
+Combining the three occupation corollaries gives the key geometric statement.
+
+\begin{corollary}[Residual corner]\label{cor:residual}
+Let $(a,b)\in T_n$. If
+\[
+a\ge v+1,\qquad b\ge h+1,\qquad a+b\le n-d+1,
+\]
+then $(a,b)$ lies on a sunny line.
+\end{corollary}
+
+\begin{proof}
+The point is in $T_n$ by hypothesis. It is not on a horizontal line by Corollary~\ref{cor:rowsexact}, not on a vertical line by Corollary~\ref{cor:colsexact}, and not on a diagonal line by Corollary~\ref{cor:diagsexact}. Since the $n$ lines cover $T_n$ and the point is on none of the non-sunny lines, it lies on a sunny line.
+\end{proof}
+
+\section{\texorpdfstring{The case $k=2$: three points force three sunny lines}{The case k=2: three points force three sunny lines}}\label{sec:two}
+
+Assume now that there are exactly $k=2$ sunny lines. By Lemma~\ref{lem:hvd},
+\[
+h+v+d=n-2.
+\]
+Consider the three staircase points
+\[
+P_1=(v+1,h+1),\qquad P_2=(v+2,h+1),\qquad P_3=(v+1,h+2).
+\]
+Their levels are
+\[
+v+h+2=n-d,\qquad v+h+3=n-d+1,\qquad v+h+3=n-d+1.
+\]
+In particular all three levels are at most $n-d+1$, and all three points lie in $T_n$ because their levels are at most $n+1$. By Corollary~\ref{cor:residual}, each $P_i$ lies on a sunny line.
+
+Now observe:
+\begin{itemize}[leftmargin=2em]
+\item $P_1$ and $P_2$ share the row $b=h+1$. A sunny line has $P\ne0$, so it meets that row at most once. Hence $P_1$ and $P_2$ cannot lie on the same sunny line.
+\item $P_1$ and $P_3$ share the column $a=v+1$. A sunny line has $Q\ne0$, so it meets that column at most once. Hence $P_1$ and $P_3$ cannot lie on the same sunny line.
+\item $P_2$ and $P_3$ share the level $a+b=n-d+1$. A sunny line has $P+Q\ne0$, so it meets that level at most once. Hence $P_2$ and $P_3$ cannot lie on the same sunny line.
+\end{itemize}
+Therefore the three points lie on three pairwise distinct sunny lines. But there are only two sunny lines, a contradiction.
+
+\begin{theorem}\label{thm:k2}
+For every $n\ge3$, there is no cover of $T_n$ with exactly two sunny lines.
+\end{theorem}
+
+\begin{proof}
+The argument above applies for every $n\ge3$. (The three points are distinct lattice points; their levels are $n-d$ and $n-d+1$, both at most $n+1$ because $d\ge0$.)
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \draw[thick] (0,0)--(4,0)--(0,4)--cycle;
+  \foreach \i in {0,...,4}{
+    \foreach \j in {0,...,4}{
+      \pgfmathparse{\i+\j<=4?1:0}
+      \ifnum\pgfmathresult=1
+        \fill[black!55] (\i,\j) circle (2.6pt);
+      \fi
+    }
+  }
+  % the tight line i=j
+  \draw[blue!75!black,very thick] (0,0)--(2,2);
+  \foreach \i in {0,1,2}{\fill[blue!75!black] (\i,\i) circle (4.2pt);}
+  % the extreme cell
+  \fill[red!85!black] (3,1) circle (5pt);
+  \node[red!85!black,right,font=\scriptsize] at (3.1,1) {$(2s-1,1)$};
+  % axes
+  \draw[-{Latex[length=2.5mm]}] (-0.2,0)--(4.8,0) node[right] {$i$};
+  \draw[-{Latex[length=2.5mm]}] (0,-0.2)--(0,4.8) node[above] {$j$};
+  \foreach \i in {0,...,4}{\node[below,font=\scriptsize] at (\i,0) {$\i$};}
+  \foreach \j in {0,...,4}{\node[left,font=\scriptsize] at (0,\j) {$\j$};}
+  \node[blue!75!black,below right,font=\scriptsize] at (2,2) {$s+1=3$ cells};
+  \node[font=\scriptsize] at (2,-0.9) {$i+j\le k-1=4$};
+\end{tikzpicture}
+\caption{The residual triangle $\R$ for $k=5$ ($s=2$). It has $k(k+1)/2=15$ cells. A sunny line carries at most $(k+1)/2=3$ cells; the line $i=j$ attains the bound. In the odd case equality forces every sunny line to carry exactly $s+1$ cells, but the extreme cell $(2s-1,1)=(3,1)$ cannot lie on such a line.}
+\label{fig:triangle}
+\end{figure}
+
+\section{\texorpdfstring{The bound $k\le3$: the residual triangle}{The bound k <= 3: the residual triangle}}\label{sec:three}
+
+We now assume $k\ge1$ and derive $k\le3$. Let
+\[
+\R=\{(i,j)\in\Z^2: i\ge0,\ j\ge0,\ i+j\le k-1\}.
+\]
+This is a triangular array of lattice cells. Its cardinality is
+\[
+|\R|=\sum_{i=0}^{k-1}(k-i)=\frac{k(k+1)}2.
+\]
+For a cell $(i,j)\in\R$, consider the staircase point
+\[
+(a,b)=(v+1+i,\ h+1+j).
+\]
+Using $h+v+d=n-k$,
+\[
+a+b=v+h+2+i+j=(n-k-d)+2+i+j\le n-k-d+2+(k-1)=n-d+1.
+\]
+Thus $(a,b)\in T_n$, and Corollary~\ref{cor:residual} shows that $(a,b)$ lies on a sunny line. In other words, \emph{the cells of $\R$ are covered by the $k$ sunny lines}, in the sense that each cell is assigned to a sunny line through its corresponding staircase point.
+
+\subsection{How many cells can one sunny line carry?}
+
+Fix a sunny line $\ell=\ell_{P,Q,C}$ and let $C_\ell\subseteq\R$ be the set of cells whose staircase points lie on $\ell$. Write $m=|C_\ell|$. In the $(i,j)$-coordinates, the line has an equation of the same form
+\[
+P i-Q j+C'=0
+\]
+for a suitable constant $C'$. The incidence lemma implies that the cells of $C_\ell$ have distinct first coordinates, distinct second coordinates, and distinct levels $i+j$.
+
+\begin{lemma}[Cell bound]\label{lem:cellbound}
+For every sunny line $\ell$ and every $k\ge1$,
+\[
+2\,|C_\ell|\le k+1.
+\]
+Equivalently, $|C_\ell|\le (k+1)/2$.
+\end{lemma}
+
+\begin{proof}
+Let $m=|C_\ell|$. The cases $m=0,1$ are immediate, so assume $m\ge2$.
+
+Order the cells of $C_\ell$ by increasing first coordinate:
+\[
+c_1,\dots,c_m,\qquad i(c_1)<i(c_2)<\cdots<i(c_m).
+\]
+Let
+\[
+\Delta i=i(c_m)-i(c_1),\qquad
+\Delta j=j(c_m)-j(c_1),\qquad
+\Delta \ell=(i+j)(c_m)-(i+j)(c_1)=\Delta i+\Delta j.
+\]
+Because the first coordinates are $m$ distinct integers, $\Delta i\ge m-1$.
+
+For any two cells $c,c'$ with $i(c)\le i(c')$, subtracting the line equations gives
+\[
+P\bigl(i(c')-i(c)\bigr)=Q\bigl(j(c')-j(c)\bigr).
+\]
+Since $P,Q\ne0$, the sign of $j(c')-j(c)$ is the fixed sign of $P/Q$. Hence $j$ is monotone along the order $c_1,\dots,c_m$. Similarly,
+\[
+(i+j)(c')-(i+j)(c)=\bigl(i(c')-i(c)\bigr)\left(1+\frac PQ\right)
+=\bigl(i(c')-i(c)\bigr)\frac{P+Q}{Q},
+\]
+and $P+Q\ne0$, so the level $i+j$ is also monotone along the order.
+
+Because the sequences $j$ and $i+j$ are monotone and take $m$ distinct integer values, we have
+\[
+\Delta j\ge m-1\quad\text{or}\quad \Delta j\le-(m-1),
+\]
+and
+\[
+\Delta \ell\ge m-1\quad\text{or}\quad \Delta \ell\le-(m-1).
+\]
+On the other hand, every cell of $\R$ satisfies $0\le i\le k-1$, $0\le j\le k-1$, and $0\le i+j\le k-1$. Therefore
+\[
+\Delta i\le k-1,\qquad |\Delta j|\le k-1,\qquad |\Delta \ell|\le k-1.
+\]
+We now compare the three spans.
+\begin{itemize}[leftmargin=2em]
+\item If $\Delta j\ge m-1$, then $\Delta \ell=\Delta i+\Delta j\ge 2(m-1)$, so $2(m-1)\le\Delta \ell\le k-1$.
+\item If $\Delta j\le-(m-1)$ and $\Delta \ell\ge m-1$, then
+\[
+\Delta i=\Delta \ell-\Delta j\ge 2(m-1),
+\]
+so $2(m-1)\le\Delta i\le k-1$.
+\item If $\Delta j\le-(m-1)$ and $\Delta \ell\le-(m-1)$, then
+\[
+-\Delta j=\Delta i-\Delta \ell\ge 2(m-1),
+\]
+so $2(m-1)\le|\Delta j|\le k-1$.
+\end{itemize}
+In every case $2(m-1)\le k-1$, which is equivalent to $2m\le k+1$.
+\end{proof}
+
+\subsection{The even case}
+
+Suppose $k=2s$ is even. If $k\le3$ there is nothing to prove, so assume $k\ge4$; then $s\ge2$. By Lemma~\ref{lem:cellbound},
+\[
+2|C_\ell|\le 2s+1,
+\]
+hence $|C_\ell|\le s$. Summing over the $k=2s$ sunny lines,
+\[
+|\R|\le k\cdot s=2s^2.
+\]
+But
+\[
+|\R|=\frac{k(k+1)}2=s(2s+1)=2s^2+s>2s^2,
+\]
+a contradiction. Thus no even $k\ge4$ is possible.
+
+\subsection{The odd case}
+
+Suppose $k=2s+1$ is odd. If $k\le3$ there is nothing to prove, so assume $k\ge4$; then $s\ge2$. Lemma~\ref{lem:cellbound} gives
+\[
+2|C_\ell|\le 2s+2,
+\]
+so $|C_\ell|\le s+1$. Summing over the $k$ sunny lines,
+\[
+|\R|\le k(s+1)=(2s+1)(s+1)=\frac{k(k+1)}2=|\R|.
+\]
+Hence equality holds everywhere: every sunny line carries exactly $s+1$ cells of $\R$, and the sets $C_\ell$ partition $\R$.
+
+Now consider the extreme cell
+\[
+c^\ast=(k-2,1)=(2s-1,1).
+\]
+It lies in $\R$ because $(2s-1)+1=2s=k-1$. Let $\ell$ be the sunny line carrying $c^\ast$, and let $C=C_\ell$ be its set of cells, with $|C|=s+1$. We show that this is impossible.
+
+\begin{lemma}[Odd tightness]\label{lem:tight}
+Let $s\ge2$, let $\ell$ be a sunny line, and let $C\subseteq\{(i,j):i,j\ge0,\ i+j\le2s\}$ be a set of $s+1$ cells on $\ell$. Then $(2s-1,1)\notin C$.
+\end{lemma}
+
+\begin{proof}
+Suppose, for contradiction, that $c^\ast=(2s-1,1)\in C$. Its level is $2s$, the largest possible level in the triangle.
+
+Order the cells of $C$ by increasing first coordinate. Along this order, the level is monotone (as in the proof of Lemma~\ref{lem:cellbound}). Since $c^\ast$ has the maximal level $2s$, it must be an endpoint of the order:
+\begin{itemize}[leftmargin=2em]
+\item if the level is nondecreasing and some later cell existed, that cell would have level at least $2s$ and at most $2s$, hence equal to $2s$, contradicting the distinctness of levels;
+\item if the level is nonincreasing and some earlier cell existed, the same contradiction occurs.
+\end{itemize}
+So $c^\ast$ is either the first or the last cell.
+
+We use the following span bounds. For a monotone sequence $f$ of $s+1$ distinct integers on $C$:
+\[
+|C|\le f(\text{last})+1-f(\text{first}) \quad\text{if $f$ is nondecreasing,}
+\]
+\[
+|C|\le f(\text{first})+1-f(\text{last}) \quad\text{if $f$ is nonincreasing.}
+\]
+Apply these to $f(i,j)=j$ and $f(i,j)=i+j$.
+
+\medskip
+\noindent\textbf{Case 1: $c^\ast$ is last.} Then $j(c^\ast)=1$ and $(i+j)(c^\ast)=2s$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item If $j$ is nondecreasing, then
+\[
+s+1=|C|\le j(c^\ast)+1-j(c_1)=2-j(c_1)\le2,
+\]
+contradicting $s\ge2$.
+\item If $j$ is nonincreasing, then
+\[
+s+1=|C|\le j(c_1)+1-j(c^\ast)=j(c_1),
+\]
+so $j(c_1)\ge s+1$.
+\begin{itemize}[leftmargin=1.5em]
+\item If the level is nondecreasing, then
+\[
+s+1=|C|\le (i+j)(c^\ast)+1-(i+j)(c_1)=2s+1-(i+j)(c_1),
+\]
+so $(i+j)(c_1)\le s$. But $(i+j)(c_1)\ge j(c_1)\ge s+1$, a contradiction.
+\item If the level is nonincreasing, then every earlier cell has level at least the level of $c^\ast$, namely $2s$; since all levels are at most $2s$, they are all equal to $2s$. This contradicts the distinctness of levels.
+\end{itemize}
+\end{enumerate}
+
+\noindent\textbf{Case 2: $c^\ast$ is first.} Then $i(c^\ast)=2s-1$, $j(c^\ast)=1$, and $(i+j)(c^\ast)=2s$.
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+\item If $j$ is nonincreasing, then
+\[
+s+1=|C|\le j(c^\ast)+1-j(c_{s+1})=2-j(c_{s+1})\le2,
+\]
+contradicting $s\ge2$.
+\item If $j$ is nondecreasing, then
+\[
+s+1=|C|\le j(c_{s+1})+1-j(c^\ast)=j(c_{s+1}),
+\]
+so $j(c_{s+1})\ge s+1$.
+\begin{itemize}[leftmargin=1.5em]
+\item If the level is nonincreasing, then
+\[
+s+1=|C|\le (i+j)(c^\ast)+1-(i+j)(c_{s+1})=2s+1-(i+j)(c_{s+1}),
+\]
+so $(i+j)(c_{s+1})\le s$. But $(i+j)(c_{s+1})\ge j(c_{s+1})\ge s+1$, a contradiction.
+\item If the level is nondecreasing, then every later cell has level at least $2s$ and at most $2s$, hence equal to $2s$, contradicting the distinctness of levels.
+\end{itemize}
+\end{enumerate}
+All cases lead to a contradiction. Therefore $c^\ast\notin C$.
+\end{proof}
+
+Applying Lemma~\ref{lem:tight} to the line through $c^\ast$ gives the desired contradiction. Hence no odd $k\ge5$ is possible either. Combined with the even case, we have proved:
+
+\begin{theorem}\label{thm:kleq3}
+For every $n\ge3$ and every cover of $T_n$, the number $k$ of sunny lines satisfies $k\le3$.
+\end{theorem}
+
+\begin{remark}
+For $k=2$, the residual triangle has $3$ cells and Lemma~\ref{lem:cellbound} gives $2|C_\ell|\le3$, hence $|C_\ell|\le1$: two sunny lines cover at most two of the three cells. Thus the triangle argument also excludes $k=2$. The formal proof uses the sharper three-point argument of Section~\ref{sec:two} for $k=2$, because it is shorter and isolates the geometry of the low-dimensional corner.
+\end{remark}
+
+\section{Assembling the classification}\label{sec:assembly}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+$(\Rightarrow)$ Suppose a cover with exactly $k$ sunny lines exists. By Theorem~\ref{thm:kleq3}, $k\le3$. By Theorem~\ref{thm:k2}, $k\ne2$. Hence $k\in\{0,1,3\}$.
+
+$(\Leftarrow)$ If $k=0$, use the construction of Section~\ref{sec:constructions} with $y=1$ and $x=1,\dots,n-1$. If $k=1$, use $x=y$ and $x+y=3,\dots,n+1$. If $k=3$, use $\ell_0,\ell_1,\ell_2$ from \eqref{eq:l0}--\eqref{eq:l2} together with $x=1,\dots,n-3$. In each case the lines are distinct, cover $T_n$, and have exactly the stated number of sunny lines.
+\end{proof}
+
+The classification is therefore complete. The bound $k\le3$ is sharp because $k=3$ is attained. The exclusion of $k=2$ is a genuine restriction, not a consequence of the bound, since $k=1$ and $k=3$ are attained.
+
+\section{How the proof was found}\label{sec:found}
+
+The final argument is short enough to state linearly, but it was not found linearly. This section records the route, including the ideas that failed and the formalization feedback that changed the proof.
+
+\subsection*{First attempt: convexity and reflection}
+
+The first attempt treated $T_n$ as a convex lattice staircase and tried to exploit convexity and reflection of the boundary. This route did not close, and it was abandoned in favor of a combinatorial approach.
+
+\subsection*{Second attempt: the staircase and incidence}
+
+The decisive move was to stop looking at the staircase as a convex body and instead classify the lines by direction. A line has exactly three ways to be non-sunny: horizontal, vertical, or parallel to $x+y=0$. This immediately gives the identity $h+v+d=n-k$ and turns the problem into an incidence-counting question. The incidence lemma (a sunny line meets each row, column, and level at most once) was the first solid brick.
+
+\subsection*{The $k=2$ obstruction and an unsuccessful intermediate formulation}
+
+The first target was $k=2$, the smallest impossible value. The initial plan tried to build a ``frame'' around a sunny line, introducing \texttt{line\_witness} to express a proposed pattern of forbidden covered columns. The attempt did not establish the claim, and the formulation was abandoned in favor of a more limited incidence statement: a line with $P\ne0$ meets a row in at most one point. Another proposed statement, \texttt{sunny\_row\_count}, was abandoned, while \texttt{row\_capacity} confused vertical ($Q=0$) and horizontal ($P=0$) line classes. These episodes illustrate how formalization makes assumptions and orientation conventions explicit. A failed proof attempt alone is not evidence that the proposition is false. Here the final proof-state notes go further: \texttt{sunny\_row\_count} is recorded as false as stated, \texttt{line\_witness} as not derivable in its proposed form, and \texttt{row\_capacity} as a line-class mismatch.
+
+Once the occupation lemmas were proved, the $k=2$ case became a three-point observation. With $h+v+d=n-2$, the points $(v+1,h+1)$, $(v+2,h+1)$, $(v+1,h+2)$ all have level at most $n-d+1$, so they lie on sunny lines; any two share a row, a column, or a level, so they require three distinct sunny lines. This replaced the earlier frame argument and removed all small-$n$ case analysis. The result was first proved for $n\ge5$ and then generalized to $n\ge3$ by checking that the same three points remain in $T_n$ and outside the non-sunny lines.
+
+\subsection*{The surprise: the occupation lemmas are uniform in $k$}
+
+The original plan used the occupation lemmas only for $k=2$. The key realization was that none of the capacity arguments uses $k=2$: they hold for every $k$. The identity $h+v+d=n-k$ then shows that the residual corner is a triangle of side $k$, not just an L-shape. This reduced the upper bound $k\le3$ to a self-contained question about a single sunny line in a triangular lattice.
+
+\subsection*{Failed counting attempts for $k\ge4$}
+
+Several natural counts are too weak.
+\begin{itemize}[leftmargin=2em]
+\item Each line covers at most $n$ points of $T_n$, and there are $n$ lines, so the total capacity is $n^2$, while $|T_n|=n(n+1)/2\le n^2$. This gives no contradiction.
+\item Counting only the rows above the horizontal lines, or only the columns to the right of the vertical lines, gives a lower bound on the number of sunny lines but not an upper bound.
+\item For $n=4$, every sunny line contains at most two points of $T_4$, so four sunny lines cover at most eight of the ten points; but this small-case argument does not generalize, because for larger $n$ a sunny line can contain many staircase points.
+\end{itemize}
+The breakthrough was to look at the \emph{shape} of the residual region, not just its size: the cells $(i,j)$ with $i+j\le k-1$ form a triangle, and a sunny line intersects it in a set of cells with distinct first coordinates, distinct second coordinates, and distinct levels. Ordering the cells by first coordinate makes both the second coordinate and the level monotone. The three spans (first coordinate, second coordinate, level) cannot all be small: if the second-coordinate span is large, the level span is at least twice as large; if the second-coordinate span is large in the opposite direction, either the first-coordinate span or the level span is at least twice as large. This gives the sharp bound $2|C_\ell|\le k+1$.
+
+\subsection*{Parity and the extreme cell}
+
+The cell bound has a parity consequence. For even $k\ge4$, the bound is $k/2$ per line and the total capacity is $k^2/2$, strictly smaller than the $k(k+1)/2$ cells of the triangle. For odd $k\ge5$, the bound is $(k+1)/2$ and the total capacity is exactly the size of the triangle, so equality is forced: every sunny line carries exactly $(k+1)/2$ cells. The extreme cell $(k-2,1)$ then provides the contradiction: it has the maximum level, so it is an endpoint of every line that contains it; the monotonicity of the second coordinate and the level then forces a span larger than the triangle allows. This four-case check is the most delicate part of the proof.
+
+\subsection*{Formalization feedback}
+
+The Lean~4 formalization was not a transcription of a finished human proof; it shaped the proof in three ways.
+\begin{enumerate}[leftmargin=2em]
+\item It prevented unverified intermediate statements from being credited as established facts, including \texttt{line\_witness}, \texttt{sunny\_row\_count}, and \texttt{row\_capacity}.
+\item It forced the proof of the cell bound to be factored into a pure integer span lemma and two sign/monotonicity lemmas. The real parameters $P,Q$ only determine the signs of the slopes; once that is isolated, the counting is integer arithmetic.
+\item It caught a hidden case assumption in the even branch of the final counting argument: the proof had assumed $k=2s$ with $s\ge2$, which is false for $k=2$. The fix was to dispose of $k\le3$ before entering the parity analysis.
+\end{enumerate}
+
+\section{The Lean~4 formalization}\label{sec:lean}
+
+\subsection{The target}
+
+The formal statement represents a line as a triple $(P,Q,C):\Rr^3$ with $Px-Qy+C=0$. Distinctness is non-proportionality of the triples; a line is sunny when $P\ne0$, $Q\ne0$, and $P+Q\ne0$. The $n$ lines are indexed by \texttt{Fin n} (0-based), while the lattice coordinates $a,b$ are the positive integers of the problem. The target theorem is (shown here in a readable ASCII rendering; the exact Unicode source is in \texttt{lean/main.lean}):
+
+\begin{lstlisting}
+theorem sunny_classification (n k : Nat) (hn : 3 <= n) :
+    (exists L : Fin n -> Real * Real * Real,
+      (forall i : Fin n, (L i).1 != 0 \/ (L i).2.1 != 0) /\
+      (forall i j : Fin n, i != j -> not (exists t : Real, t != 0 /\
+        (L j).1 = t * (L i).1 /\ (L j).2.1 = t * (L i).2.1 /\
+        (L j).2.2 = t * (L i).2.2)) /\
+      (forall a b : Nat, 0 < a -> 0 < b -> a + b <= n + 1 ->
+        exists i : Fin n, (L i).1 * (a : Real) - (L i).2.1 * (b : Real) + (L i).2.2 = 0) /\
+      (exists S : Finset (Fin n), S.card = k /\
+        (forall i, i in S -> ((L i).1 != 0 /\ (L i).2.1 != 0 /\ (L i).1 != -((L i).2.1))) /\
+        (forall i : Fin n, i not in S -> not ((L i).1 != 0 /\ (L i).2.1 != 0 /\
+          (L i).1 != -((L i).2.1)))))
+    <-> k = 0 \/ k = 1 \/ k = 3
+\end{lstlisting}
+
+\noindent
+(The displayed code is a readable transcription; the exact verified source uses Unicode notation, \texttt{$\wedge$}, \texttt{$\vee$}, \texttt{$\neg$}, and \texttt{$\exists$}, and is reproduced in \texttt{lean/main.lean}.) The supplied final source contains no explicit \texttt{sorry} placeholders, and simp.AI reported successful compilation against Mathlib.
+
+\subsection{The dependency chain}
+
+The formal proof is organized bottom-up. Each lemma is compiled and checked before it is used by the next one. The investigation reported 32 verified registered supporting goals out of 33, in addition to the verified final target. The final theorem's dependency cone uses only the relevant subset; the compiled source still contains the other declarations, and registered goals are not a count of Lean declarations. The main chain is:
+
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.64\textwidth}@{}}
+\toprule
+\textbf{Declaration} & \textbf{Mathematical content}\\
+\midrule
+\texttt{sunny\_row}\newline \texttt{sunny\_col}\newline \texttt{sunny\_level}
+& incidence: a line with $P\ne0$ (resp.\ $Q\ne0$, $P+Q\ne0$) meets a row (resp.\ column, level) at most once\\
+\addlinespace
+\texttt{capacity\_rows}\newline \texttt{capacity\_cols}\newline \texttt{capacity\_diags}
+& row/column/level capacity: if the corresponding non-sunny class misses the row/column/level, its size is at most $n-h$, $n-v$, $n-d$\\
+\addlinespace
+\texttt{rows\_exact}\newline \texttt{cols\_exact}\newline \texttt{diags\_exact}
+& exact occupation: horizontals are rows $1..h$, verticals are columns $1..v$, diagonals are levels $n-d+2..n+1$\\
+\addlinespace
+\texttt{hvd\_card} & $h+v+d=n-k$\\
+\addlinespace
+\texttt{cover\_sunny} & every point with $a\ge v+1$, $b\ge h+1$, $a+b\le n-d+1$ lies on a sunny line\\
+\addlinespace
+\texttt{two\_sunny\_general} & $k=2$ is impossible for every $n\ge3$\\
+\addlinespace
+\texttt{sunny\_cell\_bound} & a sunny line carries at most $(k+1)/2$ cells of the residual triangle\\
+\addlinespace
+\texttt{cell\_level\_obstruction} & the odd tightness lemma: the extreme cell cannot lie on a tight line\\
+\addlinespace
+\texttt{forward\_small} & $k\le3$\\
+\addlinespace
+\texttt{zero\_sunny\_cover}\newline \texttt{saturated\_axis\_cover}\newline \texttt{three\_sunny\_cover}
+& the constructions for $k=0,1,3$\\
+\addlinespace
+\texttt{sunny\_sufficient} & the three constructions assemble into the reverse implication\\
+\addlinespace
+\texttt{sunny\_classification} & the main theorem\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Formalization issues that shaped the proof}
+
+\textbf{Intermediate formulations.} The proposed \texttt{line\_witness} and \texttt{sunny\_row\_count} statements were abandoned or reformulated; the final proof-state notes record \texttt{sunny\_row\_count} as false as stated and \texttt{line\_witness} as not derivable in its proposed form. The orientation mismatch in \texttt{row\_capacity} required correction. The subsequent \texttt{row\_bound} and \texttt{capacity\_rows} formulations express the counting argument with the intended orientation. Unless a counterexample or a proof of negation is supplied, an unsuccessful tactic execution should be classified as non-verification, not refutation.
+
+\textbf{The cell bound.} The proof of Lemma~\ref{lem:cellbound} was the hardest technical step. The real parameters $P,Q$ determine only the signs of the two monotone sequences $j$ and $i+j$ along the $i$-order. Several direct attempts to prove the bound by nonlinear real arithmetic failed. The final proof isolates a pure integer lemma: if three integer differences $\Delta i,\Delta j,\Delta\ell$ satisfy $\Delta\ell=\Delta i+\Delta j$, if $\Delta i\ge m-1$, if each of $\Delta j,\Delta\ell$ is either at least $m-1$ or at most $-(m-1)$, and if $\Delta i\le k-1$ and $|\Delta j|,|\Delta\ell|\le k-1$, then $2(m-1)\le k-1$. This lemma is proved by a three-case comparison of spans. The geometric part of the argument then only has to establish the signs and the integer bounds.
+
+\textbf{The hidden case split.} In the even branch of \texttt{forward\_small}, the proof initially wrote $k=2s$ and assumed $s\ge2$. This is valid for $k\ge4$ but not for $k=2$, which is also even. The failed compilation exposed the gap; the repaired proof first checks $k\le3$ and returns, and only then enters the parity analysis. This is a representative example of a case assumption that is easy to miss in prose but mechanical to catch in a proof assistant.
+
+\textbf{Assembly.} The final theorem is a short propositional combination:
+\[
+\begin{aligned}
+&\texttt{forward\_small}\ (k\le3)\\
+&\quad+\texttt{two\_sunny\_general}\ (k\ne2)\\
+&\quad+\texttt{sunny\_sufficient}\ (k\in\{0,1,3\}\text{ is attainable}).
+\end{aligned}
+\]
+The forward direction splits on $k=2$; if $k\ne2$, then $k\le3$ and $k\ne2$ give $k\in\{0,1,3\}$. The reverse direction is exactly \texttt{sunny\_sufficient}.
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why the proof works}
+
+The proof has two independent counting layers. The first layer is \emph{global}: the three classes of non-sunny lines occupy the three initial segments of the staircase, and their counts satisfy $h+v+d=n-k$. This is a statement about the whole configuration, but it is proved by local injections into rows, columns, and levels. The second layer is \emph{local}: in the residual corner, the only lines that can cover a cell are the sunny lines, and a single sunny line can cover at most $\lfloor(k+1)/2\rfloor$ cells, approximately half the side length measured in lattice points, not half the total number of cells. The parity of $k$ then decides whether the count is strict (even) or tight (odd), and the tight case is killed by the extreme cell.
+
+The three-span lemma is the conceptual heart of the second layer. A line in the plane is determined by two numbers, but inside a triangular lattice it has three natural projections: first coordinate, second coordinate, and level. The identity $\Delta\ell=\Delta i+\Delta j$ means the three spans cannot all be of size $m-1$; one of them must be at least $2(m-1)$. Since the triangle has side $k-1$, this forces $2(m-1)\le k-1$. The argument is robust because it uses only monotonicity and distinctness, not the actual values of $P,Q,C$.
+
+\subsection{\texorpdfstring{Sharpness and the role of $k=2$}{Sharpness and the role of k=2}}
+
+The value $k=3$ is attained by the explicit construction of Section~\ref{sec:constructions}, so the bound $k\le3$ is sharp. The exclusion of $k=2$ is a separate phenomenon: $k=2$ satisfies the numerical bound but fails the three-point geometry. In the residual triangle picture, $k=2$ is the case where the triangle has three cells and each sunny line can carry at most one; the three-point argument is the same fact stated geometrically. The formalization keeps both arguments because the three-point proof is shorter and because it was already verified before the general triangle argument was discovered.
+
+\subsection{Human proof versus formal proof}
+
+The mathematical core of the proof is short: three occupation lemmas, a three-point argument, a cell bound, and a parity check. The supplied Lean~4 source is 1{,}761 physical lines because it expands every injection, every cardinality identity, and every case distinction into primitive steps. The expansion is not wasted: it is what makes the proof checkable. The formalization also records the exact representation of lines, the distinctness condition, and the indexing conventions, which are the places where an informal solution can silently change the problem.
+
+\subsection{What was not needed}
+
+The final mathematical argument does not depend on numerical search or on a non-elementary external mathematical theorem; this is a statement about the proof, not a claim that no exploratory computation occurred. The constructions are explicit, the obstructions are self-contained, and the final theorem is proved for every $n\ge3$ with no small-case exceptions.
+
+\section{Experimental context and evidence}
+The proof was developed in a simp.AI investigation on 13 December 2026. The task instructed the system to solve IMO 2025 Problem 1 using Lean~4, without using web tools to find the answer. No human mathematical intervention during the investigation was reported. The reasoning system proposed intermediate claims, attempted formal proofs, retained verified results, and revised unsuccessful routes. The exact theorem statement was fixed as the completion criterion. The experiment is a single case study rather than a controlled benchmark.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.43\textwidth}p{0.50\textwidth}@{}}
+\toprule
+Parameter & Reported outcome \\
+\midrule
+Reasoning system & simp.AI \\
+Formal environment & Lean~4 with Mathlib \\
+External solution retrieval & Prohibited by task instruction \\
+Human mathematical intervention & None reported \\
+Registered supporting goals & 32 verified of 33 \\
+Frozen target & \texttt{sunny\_classification} \\
+Final verification & Successful Lean execution; runtime target check passed \\
+\bottomrule
+\end{tabular}
+\end{center}
+The unfinished registered goal was bypassed by a different proof route. Completion depended on verification of the exact theorem, not on the percentage of supporting goals verified. The distinction between proposed routes and actual dependencies is therefore important: even a verified lemma does not establish that it is sufficient for another claim without a verified implication or completed proof.
+
+\section{Comparison with published formalizations}
+The publicly released Aristotle solution from Harmonic~\cite{aristotle} solves the same classification using an alternative approach. Its necessity argument reduces the staircase by removing non-sunny boundary lines, and analyzes all-sunny configurations using permutation and geometric constraints. In contrast, the present proof determines the positions of all non-sunny lines by global capacity counts, translates the remaining region into a triangle of size depending only on $k$, and uses a three-span bound with parity and equality-case analysis. Both approaches exploit the same triangular lattice geometry and establish the same classification, but their main necessity arguments differ.
+
+The public Compfiles formalization~\cite{compfiles} uses Mathlib's affine-subspace representation of lines, rather than the explicit real coefficient triples used here. This is a representation-level comparison only; a full proof-strategy comparison with Compfiles is not asserted.
+
+These comparisons were made after the investigation and did not inform the proof. They concern mathematical structure and formal representation, not measured performance. No controlled timing comparison, token-level similarity analysis or independent cross-compilation was performed. A different argument from Aristotle does not establish that the mathematical proof is new to the literature.
+
+\section{Code availability and reproducibility}
+The project makes the Lean source and accompanying paper available through its reported public repository~\cite{simpcode,simppaper}. The final answer identifies \texttt{sunny\_classification} as the checked theorem. It reports a successful Lean exit status and a passed runtime target check. The source artifact can be inspected independently; neither an independent clean rebuild nor a transitive axiom audit was performed in preparing this revision.
+
+To reproduce the result, obtain the repository, use its matching Lean toolchain and Mathlib revision, and, from a configured Lake project with Mathlib available, check the complete assembled source. For example, if the assembled file is at \texttt{lean/main.lean} relative to that project root:
+\begin{lstlisting}
+lake env lean lean/main.lean
+\end{lstlisting}
+For an axiom audit, append the following command to a copy of the assembled source and run Lean on that copy:
+\begin{lstlisting}
+#print axioms sunny_classification
+\end{lstlisting}
+Inspect the complete transitive axiom list for unapproved axioms, in particular \texttt{sorryAx}. A successful compilation is not a replacement for this audit. The supplied final-answer code block, extracted with a terminating newline, has SHA-256
+\begin{center}
+\texttt{\small f056c85462c18aec753593ef778555df97095db0c16365e0fdd90f8849672890}
+\end{center}
+\noindent This identifies the supplied text, not an independently authenticated runtime certificate or repository file. The Lean source is in repository commit \texttt{fab3a42}, and the file \texttt{lean/main.lean} in that commit has the same SHA-256 as the final-answer code block. The exact Lean toolchain version, Mathlib revision and independent axiom-audit output were not recorded in the supplied artifacts; they should be added before a fully reproducible release. The public repository contains the Lean sources but not a pinned Lake project or Mathlib revision, so the commands above are illustrative and require a matching environment.
+
+\section{Limitations and research implications}
+This experiment reports a formally verified solution to one IMO problem. It does not establish general IMO performance, global mathematical novelty, or superiority over another reasoning system. The restriction on web retrieval does not exclude exposure to the problem or related solutions during model training. Moreover, the contributions of the base model, orchestration, verification, persistence, and computational budget have not been isolated by ablation. A stronger empirical assessment would evaluate multiple problems, including unseen tasks, under matched model and resource conditions, with independent verification of all final artifacts.
+
+The research significance of this case lies in its integration of mathematical exploration, formal checking and human-readable reconstruction. The residual triangle and three-span inequality supply a compact mathematical explanation of the completed argument; the broader development record preserves the distinction between abandoned routes and the proof itself. These are complementary representations of the same investigation.
+
+\section*{Appendix A: The exact verified statement}
+
+The following is a readable ASCII rendering of the exact statement of the final theorem in \texttt{lean/main.lean}:
+
+\begin{lstlisting}
+theorem sunny_classification (n k : Nat) (hn : 3 <= n) :
+    (exists L : Fin n -> Real * Real * Real,
+      (forall i : Fin n, (L i).1 != 0 \/ (L i).2.1 != 0) /\
+      (forall i j : Fin n, i != j -> not (exists t : Real, t != 0 /\
+        (L j).1 = t * (L i).1 /\ (L j).2.1 = t * (L i).2.1 /\
+        (L j).2.2 = t * (L i).2.2)) /\
+      (forall a b : Nat, 0 < a -> 0 < b -> a + b <= n + 1 ->
+        exists i : Fin n, (L i).1 * (a : Real) - (L i).2.1 * (b : Real) + (L i).2.2 = 0) /\
+      (exists S : Finset (Fin n), S.card = k /\
+        (forall i, i in S -> ((L i).1 != 0 /\ (L i).2.1 != 0 /\ (L i).1 != -((L i).2.1))) /\
+        (forall i : Fin n, i not in S -> not ((L i).1 != 0 /\ (L i).2.1 != 0 /\
+          (L i).1 != -((L i).2.1)))))
+    <-> k = 0 \/ k = 1 \/ k = 3
+\end{lstlisting}
+
+\noindent
+The full source, including all auxiliary lemmas and the three constructions, is in \texttt{lean/main.lean}. simp.AI reported that it compiled against Mathlib without \texttt{sorry}.
+
+\section*{Appendix B: The verified constructions in Lean form}
+
+For reference, the three constructions of Section~\ref{sec:constructions} correspond to the following line triples $(P,Q,C)$ with $Px-Qy+C=0$:
+\[
+\begin{array}{c|c}
+k & \text{lines}\\
+\hline
+0 & (0,1,1),\ (1,0,-1),\ (1,0,-2),\ \dots,\ (1,0,-(n-1))\\[2pt]
+1 & (1,1,0),\ (1,-1,-3),\ (1,-1,-4),\ \dots,\ (1,-1,-(n+1))\\[2pt]
+3 & (1,1,3-n),\ (2,-1,1-2n),\ (1,-2,-(n+2)),\ (1,0,-1),\ \dots,\ (1,0,-(n-3))
+\end{array}
+\]
+The first column lists the number of sunny lines; the triples are read as coefficients of $Px-Qy+C=0$. The entries with $P=0$ or $Q=0$ or $P+Q=0$ are non-sunny; the three triples in the $k=3$ row before the vertical lines are sunny.
+
+\begin{thebibliography}{9}
+\bibitem{imo2025}
+International Mathematical Olympiad 2025, Problem 1.
+\bibitem{lean4}
+The Lean 4 theorem prover, \url{https://lean-lang.org}.
+\bibitem{mathlib}
+The Mathlib community, \emph{Mathlib4}, \url{https://leanprover-community.github.io/mathlib4/}.
+\bibitem{aristotle}
+Harmonic, \emph{IMO2025, Problem 1 Lean formalization}, \url{https://github.com/harmonic-ai/IMO2025/blob/main/HarmonicLean/IMO2025P1.lean}.
+\bibitem{compfiles}
+Compfiles project, \emph{Imo2025P1.lean}, \url{https://github.com/dwrensha/compfiles/blob/main/Compfiles/Imo2025P1.lean}.
+\bibitem{simpcode}
+simp.AI, \emph{IMO 2025 Problem 1: Lean source}, \url{https://github.com/test1-deepthought/simp.AI-IMO-2025-p1/blob/main/lean/main.lean}.
+\bibitem{simppaper}
+simp.AI, \emph{IMO 2025 Problem 1: Paper}, \url{https://github.com/test1-deepthought/simp.AI-IMO-2025-p1/blob/main/paper/sunny_lines_revised.pdf}.
+\end{thebibliography}
+
+\end{document}
