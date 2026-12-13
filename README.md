@@ -2,6 +2,11 @@
 
 <img width="1253" height="829" alt="image" src="https://github.com/user-attachments/assets/05a39230-9fe8-4edc-90a6-b5997ca92f6a" />
 
+## Note:
+* Fully autonomous AI solution generation
+* No human involvement apart from the initial prompt
+* No mathematician guidance
+* Solution verified by lean 4
 
 The frozen target is verified (`runtime_target_check: passed`). Here is the result. Refer to lean folder for complete lean files 
 
@@ -18,12 +23,6 @@ Let $n \geq 3$ be a given integer. Determine all nonnegative integers $k$ such t
 **The admissible values are exactly $k\in\{0,1,3\}$** (for every $n\ge 3$): $k=0$ (all lines axis-parallel), $k=1$, and $k=3$ are realizable; $k=2$ and every $k\ge 4$ are impossible.
 
 Formalization used: a line is a triple $(P,Q,C)$ meaning $Px-Qy+C=0$; two lines are "parallel" when one is a nonzero multiple of the other; a line is *sunny* iff $P\neq 0 \wedge Q\neq 0 \wedge P+Q\neq 0$ (i.e. not parallel to $x=0$, $y=0$, or $x+y=0$).
-
-## Note:
-* Fully autonomous AI solution generation
-* No human involvement apart from the initial prompt
-* No mathematician guidance
-* Solution verified by lean 4
 
 ## Proof route (as verified)
 
