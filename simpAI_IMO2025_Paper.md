@@ -18,7 +18,7 @@ simp.AI and the 2025 International Mathematical Olympiad Problem #1
 
 ## Abstract
 
-This case study presents simp.AI's solution to the sunny-line classification problem from the 2025 International Mathematical Olympiad (IMO). Instructed to solve the problem in Lean 4 without web-based solution retrieval, the system explored alternative mathematical strategies, preserved verified intermediate propositions, and eventually assembled a complete formal proof. The reported runtime target check passed, establishing that the admissible numbers of sunny lines are exactly $k \in \{ 0,1,3\}$. The investigation illustrates the role of evidence-gated verification, persistent proof construction and dependency visualisation in connecting automated mathematical discovery with human understanding.
+This case study presents simp.AI's solution to the sunny-line classification problem #1 from the 2025 International Mathematical Olympiad (IMO). Instructed to solve the problem in Lean 4 without web-based solution retrieval, the system explored alternative mathematical strategies, preserved verified intermediate propositions, and eventually assembled a complete formal proof. The reported runtime target check passed, establishing that the admissible numbers of sunny lines are exactly $k \in \{ 0,1,3\}$. The investigation illustrates the role of evidence-gated verification, persistent proof construction and dependency visualisation in connecting automated mathematical discovery with human understanding.
 
 **Keywords:** mathematical reasoning, Lean 4, Mathlib, formal verification, IMO 2025, autonomous problem solving.
 
