@@ -19,6 +19,12 @@ Let $n \geq 3$ be a given integer. Determine all nonnegative integers $k$ such t
 
 Formalization used: a line is a triple $(P,Q,C)$ meaning $Px-Qy+C=0$; two lines are "parallel" when one is a nonzero multiple of the other; a line is *sunny* iff $P\neq 0 \wedge Q\neq 0 \wedge P+Q\neq 0$ (i.e. not parallel to $x=0$, $y=0$, or $x+y=0$).
 
+## Note:
+* Fully autonomous AI solution generation
+* No human involvement apart from the initial prompt
+* No mathematician guidance
+* Solution verified by lean 4
+
 ## Proof route (as verified)
 
 1. **Line bookkeeping.** For a cover with $k$ sunny lines, the non-sunny lines split into $h$ horizontal ($P=0$), $v$ vertical ($Q=0$) and $d$ diagonal ($P+Q=0$) lines, and $h+v+d=n-k$ (`hvd_card`). Row/column/level capacity arguments show the horizontals occupy exactly rows $1..h$, the verticals exactly columns $1..v$, and the diagonals exactly the levels $n-d+2,\dots,n+1$.
