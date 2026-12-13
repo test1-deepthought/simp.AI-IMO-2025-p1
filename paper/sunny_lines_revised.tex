@@ -841,7 +841,7 @@ cd lean
 lake exe cache get
 lake env lean main.lean
 \end{lstlisting}
-If the cache is unavailable, run \texttt{lake build} first. A clean build of \texttt{main.lean} in this environment succeeds with exit code 0; the only diagnostics are three \texttt{push\_neg} deprecation warnings.
+If the cache is unavailable, run \texttt{lake build Mathlib} first. A clean build of \texttt{main.lean} in this environment succeeds with exit code 0; the only diagnostics are three \texttt{push\_neg} deprecation warnings.
 For reference, the audit command is:
 \begin{lstlisting}
 #print axioms sunny_classification
@@ -850,7 +850,7 @@ Its output is \texttt{[propext, Classical.choice, Quot.sound]}; in particular, \
 \begin{center}
 \texttt{\small f056c85462c18aec753593ef778555df97095db0c16365e0fdd90f8849672890}
 \end{center}
-\noindent This identifies the source text; it is not a record of the verification run. The Lean source is in repository commit \texttt{fab3a42}, and the file \texttt{lean/main.lean} in that commit has the same SHA-256 as the final-answer code block. The Lean toolchain and Mathlib revision are pinned in the repository as above; the axiom-audit output is the one recorded above. The build command above was run from the repository's \texttt{lean/} directory with that pinned environment.
+\noindent This identifies the source text; it is not a record of the verification run. The Lean source is in repository commit \texttt{fab3a42}, and the file \texttt{lean/main.lean} in that commit has the same SHA-256 as the final-answer code block. The Lean toolchain and Mathlib revision are pinned in the repository as above; the axiom-audit output is the one recorded above. The build commands above were tested from a clean copy of the repository's \texttt{lean/} directory with that pinned environment.
 
 \section{Limitations and research implications}
 This experiment reports a formally verified solution to one IMO problem. It does not establish general IMO performance, global mathematical novelty, or superiority over another reasoning system. The restriction on web retrieval does not exclude exposure to the problem or related solutions during model training. Moreover, the contributions of the base model, orchestration, verification, persistence, and computational budget have not been isolated by ablation. A stronger empirical assessment would evaluate multiple problems, including unseen tasks, under matched model and resource conditions, with independent verification of all final artifacts.
