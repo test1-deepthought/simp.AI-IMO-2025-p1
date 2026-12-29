@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Build the interactive proof graph for the published IMO 2025 P1 Sunny Lines proof.
+
+The graph is built from the assembled Lean proof in `lean/main.lean`:
+
+- one node per top-level theorem/lemma/definition in `lean/main.lean`
+- `sunny_classification` is marked as the verified target
+- approximate `reference` edges from declaration identifier references
+- source file and line metadata for direct GitHub links
+- route notes transcribed from the README proof route
+
+The development snapshot files in `lean/*.lean` are not imported by
+`lean/main.lean`, so they are not duplicated as separate graph nodes. They are
+the source snapshots from which `main.lean` was assembled and are still
+available in the repository.
+
+Usage:
+  python3 scripts/build_proof_graph.py --output-dir graph
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import datetime
+import hashlib
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+REPOSITORY = "test1-deepthought/simp.AI-IMO-2025-p1"
+TARGET_NAME = "sunny_classification"
+
+DECLARATION_RE = re.compile(
+    r"(?m)^[ \t]*(?:private[ \t]+)?(theorem|lemma|def)[ \t]+([A-Za-z_][A-Za-z0-9_'.]*)\b"
+)
+IDENTIFIER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*")
+STRING_RE = re.compile(r'"(?:\\.|[^"\\\n])*"')
+
+ROUTE_NOTES = {
+    "hvd_card": "Line bookkeeping: sunny and non-sunny line count decomposition h+v+d = n-k.",
+    "two_sunny_obstruction": "Obstruction helper for the k = 2 case.",
+    "two_sunny_general": "Shows k = 2 is impossible for every n >= 3 via the three staircase points.",
+    "sunny_cell_bound": "A sunny line carries at most (k+1)/2 cells of the residual triangle.",
+    "cell_level_obstruction": "The extreme cell (k-2,1) is impossible by level monotonicity along its line.",
+    "forward_small": "Shows k <= 3 using the residual triangle and sunny-line cell bounds.",
+    "zero_sunny_cover": "Explicit cover with k = 0 sunny lines.",
+    "saturated_axis_cover": "Explicit cover with k = 1 sunny line.",
+    "three_sunny_cover": "Explicit cover with k = 3 sunny lines.",
+    "sunny_sufficient": "Assembles the explicit 0-, 1- and 3-sunny-line covers.",
+    TARGET_NAME: "Final classification: the admissible numbers of sunny lines are exactly k in {0,1,3}.",
+}
+
+
+def mask_lean(text: str) -> str:
+    """Remove Lean comments and string literals before extracting identifier references."""
+    out: list[str] = []
+    i = 0
+    depth = 0
+    line_comment = False
+    length = len(text)
+    while i < length:
+        if line_comment:
+            if text[i] == "\n":
+                line_comment = False
+                out.append("\n")
+            else:
+                out.append(" ")
+            i += 1
+            continue
+        if depth:
+            if text.startswith("/-", i):
+                depth += 1
+                i += 2
+                out.append("  ")
+            elif text.startswith("-/", i):
+                depth -= 1
+                i += 2
+                out.append("  ")
+            else:
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+            continue
+        if text.startswith("/-", i):
+            depth = 1
+            i += 2
+            out.append("  ")
+        elif text.startswith("--", i):
+            line_comment = True
+            i += 2
+            out.append("  ")
+        elif text[i] == '"':
+            match = STRING_RE.match(text, i)
+            if match:
+                out.append(" " * len(match.group(0)))
+                i = match.end()
+            else:
+                out.append(" ")
+                i += 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+def build_graph(repo_root: Path) -> dict[str, Any]:
+    main_path = repo_root / "lean/main.lean"
+    if not main_path.is_file():
+        raise SystemExit(f"Missing assembled Lean proof: {main_path}")
+    raw_bytes = main_path.read_bytes()
+    main_text = raw_bytes.decode("utf-8")
+    main_sha = hashlib.sha256(raw_bytes).hexdigest()
+
+    matches = list(DECLARATION_RE.finditer(main_text))
+    declarations: list[dict[str, Any]] = []
+    for index, match in enumerate(matches):
+        start = match.start()
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(main_text)
+        raw = main_text[start:end]
+        kind, name = match.group(1), match.group(2)
+        statement = raw.split(":=", 1)[0].strip()
+        line = main_text.count("\n", 0, start) + 1
+        declarations.append({
+            "kind": kind,
+            "name": name,
+            "raw": raw,
+            "statement": statement,
+            "line": line,
+        })
+
+    if not declarations:
+        raise SystemExit(f"No top-level Lean declarations found in {main_path}")
+    names = {entry["name"] for entry in declarations}
+    if TARGET_NAME not in names:
+        raise SystemExit(f"Target declaration {TARGET_NAME} not found in {main_path}")
+
+    nodes: dict[str, dict[str, Any]] = {}
+    for entry in declarations:
+        name = entry["name"]
+        node: dict[str, Any] = {
+            "id": name,
+            "label": name,
+            "status": "verified",
+            "statement": entry["statement"],
+            "file": "lean/main.lean",
+            "declaration": name,
+            "line": entry["line"],
+            "sha256": hashlib.sha256(entry["statement"].encode("utf-8")).hexdigest(),
+            "source_sha256": main_sha,
+        }
+        if entry["kind"] == "def":
+            node["role"] = "definition"
+        if name == TARGET_NAME:
+            node["target"] = True
+            node["role"] = "target"
+        if name in ROUTE_NOTES:
+            node["use"] = ROUTE_NOTES[name]
+        nodes[name] = node
+
+    edges: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+    def add_edge(source: str, target: str, kind: str, **extra: Any) -> None:
+        if not source or not target or source == target or source not in nodes or target not in nodes:
+            return
+        key = (source, target, kind)
+        edge: dict[str, Any] = {"source": source, "target": target, "kind": kind}
+        edge.update({key_: value for key_, value in extra.items() if value is not None})
+        edges[key] = edge
+
+    reference_edges = 0
+    for entry in declarations:
+        name = entry["name"]
+        masked = mask_lean(entry["raw"])
+        referenced = sorted({
+            token for token in IDENTIFIER_RE.findall(masked)
+            if token in names and token != name
+        })
+        for other in referenced:
+            before = len(edges)
+            add_edge(other, name, "reference", approximate=True)
+            if len(edges) > before:
+                reference_edges += 1
+
+    node_list = [nodes[name] for name in sorted(nodes, key=lambda value: (nodes[value].get("status") != "verified", value))]
+    edge_list = sorted(edges.values(), key=lambda edge: (edge["kind"], edge["source"], edge["target"]))
+    target_node = nodes[TARGET_NAME]
+    counts = {
+        "total": len(node_list),
+        "verified": sum(1 for node in node_list if node["status"] == "verified"),
+        "pending": sum(1 for node in node_list if node["status"] == "pending"),
+        "refuted": sum(1 for node in node_list if node["status"] == "refuted"),
+        "superseded": sum(1 for node in node_list if node["status"] == "superseded"),
+        "relations": 0,
+        "parentEdges": 0,
+        "edges": len(edge_list),
+        "referenceEdges": reference_edges,
+    }
+    now = datetime.datetime.now().astimezone()
+    extracted_local = f"{now.day} {now.strftime('%B %Y at %H:%M %Z')}"
+    extracted_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    snapshot_id = f"main-{main_sha[:8]}"
+    snapshot = {
+        "snapshot_id": snapshot_id,
+        "extracted_at_utc": extracted_utc,
+        "extracted_local": extracted_local,
+        "source_run": "lean/main.lean",
+        "source_sha256": main_sha,
+        "goals": counts["total"],
+        "verified": counts["verified"],
+        "pending": counts["pending"],
+        "relations": counts["relations"],
+        "target_approved": True,
+        "target_verified": True,
+        "target_refuted": False,
+    }
+    current = {
+        "id": "current",
+        "label": f"Current proof · main.lean · {main_sha[:8]}",
+        "created_at": extracted_utc,
+        "updated_at": extracted_utc,
+        "snapshot_id": snapshot_id,
+        "source_run": "lean/main.lean",
+        "counts": counts,
+        "file": "proof-graph.json",
+        "current": True,
+    }
+    return {
+        "schema": 1,
+        "generated_at": extracted_utc,
+        "repository": REPOSITORY,
+        "snapshot": snapshot,
+        "lineage": {"latest_snapshot_id": snapshot_id, "runs": 1, "seeds": 0},
+        "target": {
+            "name": TARGET_NAME,
+            "statement": target_node["statement"],
+            "approved": True,
+            "verified": True,
+            "refuted": False,
+            "node": target_node,
+        },
+        "plan_updated_at": extracted_utc,
+        "created_at": extracted_utc,
+        "counts": counts,
+        "frontier": {"open_goals": [], "target_connected": [], "negative_routes": []},
+        "audit": {"selected": None, "passed": None, "failed": None, "generated_at": None},
+        "nodes": node_list,
+        "edges": edge_list,
+        "runs": [current],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", default=str(ROOT))
+    parser.add_argument("--output-dir", default=str(ROOT / "graph"))
+    args = parser.parse_args()
+    repo_root = Path(args.repo_root).resolve()
+    output_dir = Path(args.output_dir).resolve()
+    graph = build_graph(repo_root)
+    write_json(output_dir / "proof-graph.json", graph)
+    print(
+        f"Wrote {output_dir / 'proof-graph.json'}: "
+        f"{graph['counts']['total']} nodes, {graph['counts']['edges']} edges "
+        f"({graph['counts']['referenceEdges']} source-reference), {len(graph['runs'])} runs"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

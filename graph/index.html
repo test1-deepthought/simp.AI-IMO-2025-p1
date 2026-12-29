@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunny Lines Proof Graph · simp.AI</title>
+<meta name="description" content="Interactive proof graph of the simp.AI formalization of IMO 2025 Problem 1 (Sunny Lines): declarations, source references and the assembled proof route.">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#090f18;--panel:#0d1722;--panel-2:#111e2b;--line:#263849;--line-2:#344350;--text:#f5f8fc;--muted:#a8b4c1;--soft:#bec8d4;--lime:#b5fb78;--lime-dim:#6f9f54;--amber:#ffcb81;--coral:#ff948e;--purple:#d3b4ff;--blue:#94caff;--slate:#7d8b99}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--lime)}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.topbar{display:flex;align-items:center;gap:22px;padding:16px clamp(16px,3vw,36px);border-bottom:1px solid var(--line);background:#070c13}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;letter-spacing:-.02em;font-size:18px}
+.brand .mark{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--lime);box-shadow:0 0 16px #b5fb7880}
+.brand .divider{color:var(--slate);font-weight:400}
+.topnav{margin-left:auto;display:flex;align-items:center;gap:18px;color:var(--muted);font-size:13px}
+.topnav a{transition:color .15s}
+main{padding:0 clamp(16px,3vw,36px) 48px;max-width:1900px;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr);gap:32px;align-items:end;padding:38px 0 26px}
+.eyebrow{margin:0 0 12px;color:var(--lime);font:11px/1.4 ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(34px,4.4vw,58px);line-height:1.04;letter-spacing:-.045em;font-weight:600}
+h1 em{font-family:Georgia,"Times New Roman",serif;font-weight:400;color:var(--lime);letter-spacing:-.035em}
+.lede{max-width:680px;margin:16px 0 0;color:var(--soft);font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{border:1px solid var(--line-2);border-radius:12px;background:var(--panel);padding:12px 14px;min-width:0}
+.stat strong{display:block;font-size:22px;line-height:1.15;color:var(--lime);letter-spacing:-.03em}
+.stat span{display:block;color:var(--muted);font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat.amber strong{color:var(--amber)} .stat.coral strong{color:var(--coral)} .stat.purple strong{color:var(--purple)} .stat.blue strong{color:var(--blue)}
+.toolbar{border:1px solid var(--line-2);border-radius:16px;background:var(--panel);padding:14px 16px;margin:0 0 14px}
+.toolrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.toolrow + .toolrow{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.search{display:flex;align-items:center;gap:8px;flex:1 1 260px;min-width:190px;padding:8px 12px;border:1px solid var(--line-2);border-radius:9px;background:var(--bg)}
+.search svg{width:15px;height:15px;flex:none;color:var(--muted)}
+.search input{width:100%;border:0;background:transparent;color:var(--text);outline:0;font-size:14px}
+.search input::placeholder{color:#7c8d9f}
+select{background:var(--bg);color:var(--text);border:1px solid var(--line-2);border-radius:9px;padding:8px 28px 8px 11px;font-size:13px;max-width:320px}
+.control-label{color:var(--muted);font-size:11px;letter-spacing:.07em;text-transform:uppercase;margin-right:2px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:9px;background:var(--panel-2);color:var(--soft);padding:8px 11px;font-size:13px;transition:border-color .15s,color .15s,background .15s}
+.btn:hover{border-color:var(--lime);color:var(--lime);background:#17291e}
+.view-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line-2);border-radius:9px;background:var(--bg)}
+.view-toggle button{border:0;background:transparent;color:var(--muted);padding:6px 10px;border-radius:7px;font-size:12px;font-weight:600;transition:color .15s,background .15s}
+.view-toggle button:hover{color:var(--text)}
+.view-toggle button[aria-pressed="true"]{background:var(--panel-2);color:var(--lime)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.filter{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:99px;background:var(--bg);color:var(--muted);padding:5px 10px;font-size:12px;transition:border-color .15s,color .15s,background .15s}
+.filter[aria-pressed="true"]{border-color:#5b6d7e;color:var(--text);background:#152535}
+.filter .dot{width:8px;height:8px;border-radius:50%;background:var(--slate)}
+.filter .dot.verified{background:var(--lime)} .filter .dot.pending{background:var(--amber)} .filter .dot.refuted{background:var(--coral)} .filter .dot.superseded{background:var(--slate)}
+.filter .dot.parent{background:#51687c;border-radius:2px} .filter .dot.dependsOn{background:var(--blue);border-radius:2px} .filter .dot.relation{background:var(--purple);border-radius:2px} .filter .dot.certificate{background:var(--lime);border-radius:2px} .filter .dot.reference{background:#768696;border-radius:2px}
+.filter em{font-style:normal;color:#718499;font:11px ui-monospace,monospace}
+.frontier{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.frontier:empty{display:none}
+.frontier a{border:1px solid var(--line-2);border-radius:99px;background:var(--bg);padding:4px 9px;color:var(--soft);font:11px ui-monospace,monospace}
+.frontier a:hover{border-color:var(--lime);color:var(--lime)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:14px;align-items:stretch}
+.graph-wrap{position:relative;height:min(74vh,820px);min-height:560px;border:1px solid var(--line-2);border-radius:16px;background:radial-gradient(ellipse at 50% 45%,#132637,#0a111c 68%);overflow:hidden}
+#graph{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#graph:active{cursor:grabbing}
+.edge{stroke-linecap:round;vector-effect:non-scaling-stroke}
+.edge.parent{stroke:#3b5268;stroke-width:1;opacity:.42}
+.edge.dependsOn{stroke:#6f93ad;stroke-width:1;opacity:.45;stroke-dasharray:4 4}
+.edge.relation{stroke:var(--purple);stroke-width:1.5;opacity:.86}
+.edge.certificate{stroke:var(--lime);stroke-width:1;opacity:.65;stroke-dasharray:2 4}
+.edge.reference{stroke:#738596;stroke-width:.8;opacity:.2;stroke-dasharray:2 5}
+.edge.dim{opacity:.06 !important}
+.node{cursor:pointer;transition:opacity .15s}
+.node circle{stroke:#09131d;stroke-width:1}
+.node.verified circle{fill:var(--lime)}
+.node.pending circle{fill:var(--amber)}
+.node.refuted circle{fill:var(--coral)}
+.node.superseded circle{fill:var(--slate)}
+.node.target circle{fill:#f5f8fc;stroke:var(--lime);stroke-width:2.2}
+.node.selected circle{stroke:#fff;stroke-width:2.2}
+.node.match circle{stroke:#fff;stroke-width:2}
+.node.dim{opacity:.1}
+.node-label{display:none;fill:#e7eef6;font:10px ui-monospace,monospace;paint-order:stroke;stroke:#09131c;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.graph-wrap.show-labels .node-label{display:block}
+.node:hover .node-label,.node.selected .node-label,.node.match .node-label,.node.target .node-label,.node.hub .node-label{display:block}
+.graph-wrap.view-layered{background:linear-gradient(180deg,#0d1a27,#09121b)}
+.graph-wrap.view-layered .node .node-label,.graph-wrap.view-layered .node.pending .node-label,.graph-wrap.view-layered .node.target .node-label,.graph-wrap.view-layered .node.selected .node-label,.graph-wrap.view-layered .node:hover .node-label,.graph-wrap.view-layered .node.match .node-label{display:block}
+.graph-wrap.view-layered .node-label{font-size:10px;text-anchor:middle}
+.graph-wrap.view-layered .edge.parent{stroke-width:1.1;opacity:.5}
+.graph-wrap.view-layered .edge.dependsOn{opacity:.55}
+.layer-divider{stroke:var(--line-2);stroke-width:1;stroke-dasharray:4 5;opacity:.8}
+.layer-label{fill:var(--muted);font:600 10px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px 12px;max-width:calc(100% - 24px);padding:8px 10px;border:1px solid #2b3d4e;border-radius:10px;background:#08101ae6;backdrop-filter:blur(8px);color:var(--muted);font-size:11px;pointer-events:none}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lime)}
+.legend i.pending{background:var(--amber)} .legend i.refuted{background:var(--coral)} .legend i.relation{width:12px;height:3px;border-radius:2px;background:var(--purple)} .legend i.source{width:12px;height:0;border-top:1px dashed #738596;border-radius:0;background:none}
+.tooltip{position:absolute;z-index:5;max-width:300px;padding:8px 10px;border:1px solid #3d5368;border-radius:8px;background:#08111bf2;color:var(--text);font-size:12px;box-shadow:0 10px 24px #0008;pointer-events:none}
+.tooltip strong{display:block;color:var(--lime);font:12px ui-monospace,monospace;margin-bottom:2px}
+.tooltip span{color:var(--muted)}
+.loading,.empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#0a111cd9;color:var(--muted);z-index:4}
+.empty[hidden],.loading[hidden],.tooltip[hidden]{display:none}
+.panel{border:1px solid var(--line-2);border-radius:16px;background:var(--panel);min-height:560px;max-height:min(74vh,820px);overflow:auto;padding:18px}
+.panel .eyebrow{margin-bottom:8px}
+.panel h2{margin:5px 0 10px;font-size:20px;line-height:1.2;letter-spacing:-.025em;word-break:break-word}
+.panel p{margin:8px 0;color:var(--soft)}
+.panel .muted{color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:5px;font:11px ui-monospace,monospace;padding:3px 7px;border:1px solid var(--line-2);border-radius:99px;color:var(--soft)}
+.badge:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--slate)}
+.badge.verified:before{background:var(--lime)} .badge.pending:before{background:var(--amber)} .badge.refuted:before{background:var(--coral)} .badge.superseded:before{background:var(--slate)}
+.panel pre{margin:12px 0;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:#dce9f4;font:12px/1.55 ui-monospace,"SFMono-Regular",Consolas,monospace;overflow:auto;white-space:pre-wrap;word-break:break-word;max-height:300px}
+.panel code.inline{font:12px ui-monospace,monospace;color:#d8f5ba;background:#0a141f;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere}
+.meta{margin:14px 0;display:grid;gap:0;border-top:1px solid var(--line)}
+.meta div{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px}
+.meta dt{color:var(--muted)} .meta dd{margin:0;color:var(--soft);overflow-wrap:anywhere}
+.panel a.lime{color:var(--lime);text-decoration:underline;text-underline-offset:3px}
+.related{margin-top:14px}
+.related h3{margin:0 0 7px;color:var(--muted);font:11px ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+.related-list{display:flex;flex-wrap:wrap;gap:6px}
+.related-list button{border:1px solid var(--line-2);border-radius:7px;background:var(--bg);color:var(--soft);font:11px ui-monospace,monospace;padding:4px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.related-list button:hover{border-color:var(--lime);color:var(--lime)}
+.target-card{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.target-card p{margin:0;color:var(--muted);font-size:12px}
+footer{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:12px;padding:0 clamp(16px,3vw,36px) 28px;max-width:1900px;margin:0 auto}
+footer span{margin-right:auto}
+@media(max-width:1100px){.stage{grid-template-columns:1fr}.panel{min-height:0;max-height:none}.graph-wrap{height:65vh;min-height:460px}}
+@media(max-width:800px){.hero{grid-template-columns:1fr;gap:22px;padding-top:26px}.stats{grid-template-columns:repeat(3,1fr)}.topnav{gap:12px;font-size:12px}.toolbar{padding:12px}.control-label{width:100%;margin-bottom:-2px}.graph-wrap{height:68vh;min-height:420px}.legend{position:static;margin:8px;max-width:none;background:#08101a}}
+@media(max-width:480px){main{padding-inline:12px}.topbar{padding:12px}.brand{font-size:15px}.topnav .hide-sm{display:none}.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:10px}.toolrow{gap:8px}.search{flex-basis:100%}select{max-width:100%;width:100%}.btn{padding:7px 9px;font-size:12px}.graph-wrap{min-height:390px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="https://www.simp.deepthought.com.au/" target="_blank" rel="noopener"><span class="mark"></span>simp.AI <span class="divider">/</span> Proof Graph</a>
+  <nav class="topnav" aria-label="Links">
+    <a href="https://www.simp.deepthought.com.au/research">Research page ↗</a>
+    <a class="hide-sm" href="https://github.com/test1-deepthought/simp.AI-IMO-2025-p1">Repository ↗</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <p class="eyebrow">IMO 2025 Problem 1 · Sunny Lines · <span id="runEyebrow">Loading snapshot</span></p>
+      <h1>A living map of<br><em>the investigation.</em></h1>
+      <p class="lede">Explore verified lemmas, open obligations, refutations, certified implications and declaration references across the published research archive. Use <strong>Proof view</strong> for a target-centered layered map or <strong>Force overview</strong> for the full archive.</p>
+    </div>
+    <div class="stats" id="stats" aria-live="polite"></div>
+  </section>
+
+  <section class="toolbar" aria-label="Graph controls">
+    <div class="toolrow">
+      <label class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16.5 16.5 4 4"></path></svg>
+        <input id="search" type="search" placeholder="Search goals, theorems, uses…" autocomplete="off" aria-label="Search proof graph">
+      </label>
+      <span class="control-label">View</span>
+      <div class="view-toggle" id="viewToggle" role="group" aria-label="Graph view">
+        <button type="button" data-view="layered" aria-pressed="true" title="Target-centered layered proof view">Proof view</button>
+        <button type="button" data-view="force" aria-pressed="false" title="Force-directed overview of all nodes">Force overview</button>
+      </div>
+      <span class="control-label">Snapshot</span>
+      <select id="runSelect" aria-label="Select snapshot or historical run"></select>
+      <button class="btn" id="fitBtn" type="button">Fit graph</button>
+      <button class="btn" id="resetBtn" type="button">Reset</button>
+    </div>
+    <div class="toolrow">
+      <span class="control-label">Status</span>
+      <div class="chips" id="statusFilters"></div>
+      <span class="control-label" style="margin-left:8px">Edges</span>
+      <div class="chips" id="edgeFilters"></div>
+    </div>
+    <div class="frontier" id="frontier"></div>
+  </section>
+
+  <section class="stage">
+    <div class="graph-wrap" id="graphWrap">
+      <svg id="graph" role="img" aria-label="Interactive proof graph"></svg>
+      <div class="loading" id="loading">Loading graph…</div>
+      <div class="empty" id="empty" hidden>Select at least one status filter to show the graph.</div>
+      <div class="tooltip" id="tooltip" hidden></div>
+      <div class="legend" aria-label="Legend">
+        <span><i></i>verified</span><span><i class="pending"></i>pending</span><span><i class="refuted"></i>refuted</span><span><i class="relation"></i>certified relation</span><span><i class="source"></i>source reference</span>
+      </div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </section>
+</main>
+<footer>
+  <span>Generated from the Lean proof sources in <a href="https://github.com/test1-deepthought/simp.AI-IMO-2025-p1">simp.AI-IMO-2025-p1</a>.</span>
+  <span><a href="https://github.com/test1-deepthought/simp.AI-IMO-2025-p1">Repository</a> · <a href="https://www.simp.deepthought.com.au/research">Research</a></span>
+</footer>
+
+<script src="vendor/d3.v7.min.js"></script>
+<script>
+(() => {
+  "use strict";
+  const COLORS = { verified: "#b5fb78", pending: "#ffcb81", refuted: "#ff948e", superseded: "#7d8b99" };
+  const STATUSES = ["verified", "pending", "refuted", "superseded"];
+  const EDGE_KINDS = ["parent", "dependsOn", "relation", "certificate", "reference"];
+  const EDGE_LABELS = { parent: "Parent", dependsOn: "Depends on", relation: "Certified", certificate: "Certificate", reference: "Source refs" };
+  const DEFAULT_EDGES = new Set(["parent", "dependsOn", "relation", "certificate", "reference"]);
+  const state = {
+    base: null,
+    graph: null,
+    runs: [],
+    selectedRun: "current",
+    view: "layered",
+    visibleStatuses: new Set(["verified", "pending"]),
+    visibleEdges: new Set(DEFAULT_EDGES),
+    selectedNode: null,
+    search: "",
+    simulation: null,
+    nodes: [],
+    links: [],
+    layoutState: { order: {}, groups: {} },
+    layoutNotes: { dividerX: null, labels: [], width: 1000, height: 650 },
+    transform: d3.zoomIdentity,
+    width: 1000,
+    height: 650,
+    runCache: new Map(),
+  };
+  const $ = (selector) => document.querySelector(selector);
+  const escapeHtml = (value) => String(value == null ? "" : value)
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  const shortId = (id) => {
+    const text = String(id || "");
+    return text.length > 42 ? text.slice(0, 24) + "…" + text.slice(-14) : text;
+  };
+  const layerLabel = (id) => {
+    const text = String(id || "");
+    return text.length > 18 ? text.slice(0, 16) + "…" : text;
+  };
+
+  const svg = d3.select("#graph");
+  const viewport = svg.append("g").attr("id", "viewport");
+  const defs = svg.append("defs");
+  for (const [id, color] of [["arrow-relation", "#d3b4ff"], ["arrow-depends", "#6f93ad"], ["arrow-reference", "#738596"]]) {
+    defs.append("marker")
+      .attr("id", id).attr("viewBox", "0 -4 8 8")
+      .attr("refX", 10).attr("refY", 0).attr("markerWidth", 5).attr("markerHeight", 5)
+      .attr("orient", "auto")
+      .append("path").attr("d", "M0,-4L8,0L0,4").attr("fill", color);
+  }
+  const noteLayer = viewport.append("g").attr("class", "notes");
+  const linkLayer = viewport.append("g").attr("class", "links");
+  const nodeLayer = viewport.append("g").attr("class", "nodes");
+  const zoom = d3.zoom().scaleExtent([0.12, 6]).on("zoom", (event) => {
+    state.transform = event.transform;
+    viewport.attr("transform", event.transform);
+    $("#graphWrap").classList.toggle("show-labels", event.transform.k >= (state.view === "layered" ? 1.25 : 2.6));
+  });
+  svg.call(zoom);
+
+  function defaultStatusesFor(view) {
+    return new Set(view === "layered" ? ["verified", "pending"] : STATUSES);
+  }
+
+  function updateViewUI() {
+    $("#graphWrap").classList.toggle("view-layered", state.view === "layered");
+    document.querySelectorAll("#viewToggle button").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
+    });
+  }
+
+  function graphSize() {
+    const rect = $("#graph").getBoundingClientRect();
+    state.width = Math.max(320, rect.width || 1000);
+    state.height = Math.max(320, rect.height || 650);
+    svg.attr("viewBox", `0 0 ${state.width} ${state.height}`);
+  }
+
+  function countsFromGraph(graph) {
+    const counts = { total: graph.nodes.length, verified: 0, pending: 0, refuted: 0, superseded: 0, relations: 0, edges: graph.edges.length };
+    for (const node of graph.nodes) {
+      if (node.status in counts) counts[node.status]++;
+    }
+    counts.relations = graph.edges.filter((edge) => edge.kind === "relation").length;
+    return counts;
+  }
+
+  function renderStats() {
+    const graph = state.graph;
+    if (!graph) return;
+    const counts = graph.counts || countsFromGraph(graph);
+    const cards = [
+      ["verified", counts.verified || 0, "Verified goals"],
+      ["pending", counts.pending || 0, "Open pending"],
+      ["coral", counts.refuted || 0, "Refuted"],
+      ["purple", counts.relations || 0, "Certified relations"],
+      ["blue", counts.total || graph.nodes.length, "Graph nodes"],
+      ["", counts.edges || graph.edges.length, "Graph edges"],
+    ];
+    $("#stats").innerHTML = cards.map(([kind, value, label]) =>
+      `<div class="stat ${kind}"><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></div>`).join("");
+  }
+
+  function renderFilters() {
+    const graph = state.graph;
+    if (!graph) return;
+    const nodeCounts = {};
+    for (const status of STATUSES) nodeCounts[status] = graph.nodes.filter((node) => node.status === status).length;
+    $("#statusFilters").innerHTML = STATUSES.map((status) =>
+      `<button class="filter" type="button" data-status="${status}" aria-pressed="${state.visibleStatuses.has(status)}">` +
+      `<span class="dot ${status}"></span>${status[0].toUpperCase() + status.slice(1)} <em>${nodeCounts[status] || 0}</em></button>`).join("");
+    const edgeCounts = {};
+    for (const edge of graph.edges) edgeCounts[edge.kind] = (edgeCounts[edge.kind] || 0) + 1;
+    $("#edgeFilters").innerHTML = EDGE_KINDS.filter((kind) => edgeCounts[kind]).map((kind) =>
+      `<button class="filter" type="button" data-edge="${kind}" aria-pressed="${state.visibleEdges.has(kind)}">` +
+      `<span class="dot ${kind}"></span>${EDGE_LABELS[kind] || kind} <em>${edgeCounts[kind] || 0}</em></button>`).join("");
+    $("#statusFilters").querySelectorAll("button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const status = button.dataset.status;
+        if (state.visibleStatuses.has(status)) state.visibleStatuses.delete(status); else state.visibleStatuses.add(status);
+        renderFilters();
+        if (state.view === "layered") buildLayout(); else applyVisibility();
+      });
+    });
+    $("#edgeFilters").querySelectorAll("button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const kind = button.dataset.edge;
+        if (state.visibleEdges.has(kind)) state.visibleEdges.delete(kind); else state.visibleEdges.add(kind);
+        renderFilters(); renderGraph();
+      });
+    });
+  }
+
+  function renderRuns() {
+    const select = $("#runSelect");
+    select.innerHTML = state.runs.map((run) => {
+      const counts = run.counts || {};
+      return `<option value="${escapeHtml(run.id)}">${escapeHtml(run.label)}${counts.verified != null ? " · " + counts.verified + " verified" : ""}</option>`;
+    }).join("");
+    select.value = state.selectedRun;
+  }
+
+  function renderFrontier() {
+   const el = $("#frontier");
+    el.innerHTML = "";
+    if (!state.base) return;
+    const frontier = state.base.frontier || {};
+    const items = [];
+    for (const goal of frontier.open_goals || []) items.push(["Open frontier", goal]);
+    for (const route of frontier.negative_routes || []) for (const goal of route.open || []) items.push(["Negative frontier", goal]);
+    if (!items.length) return;
+    el.innerHTML = `<span class="control-label">Active frontier</span>` + items.map(([label, goal]) =>
+      `<a href="#" data-goal="${escapeHtml(goal)}">${escapeHtml(label)} · ${escapeHtml(shortId(goal))}</a>`).join("");
+    el.querySelectorAll("a").forEach((link) => link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const node = state.nodes.find((entry) => entry.id === link.dataset.goal);
+      if (node) selectNode(node, true);
+    }));
+  }
+
+  function nodeLabel(id) { return shortId(id); }
+  function setHighlight(node) {
+    state.selectedNode = node ? node.id : null;
+    nodeLayer.selectAll("g.node").classed("selected", (d) => d.id === state.selectedNode);
+    if (node) {
+      renderPanel(node);
+      nodeLayer.selectAll("g.node").filter((d) => d.id === node.id).order();
+    } else renderPanel(null);
+  }
+
+  function renderPanel(node) {
+    const panel = $("#panel");
+    const graph = state.graph;
+    if (!node) {
+      const target = graph && graph.target && graph.target.statement ? graph.target : null;
+      const run = state.runs.find((entry) => entry.id === state.selectedRun);
+      const snapshot = run && run.current && state.base && state.base.snapshot ? state.base.snapshot : null;
+      panel.innerHTML = `
+        <p class="eyebrow">${escapeHtml(run ? run.label : "Snapshot")}</p>
+        <h2>Inspect the proof graph</h2>
+        <p>Select any node to inspect its exact Lean statement, status, source file and connected obligations.</p>
+        ${target ? `<div class="target-card"><p class="eyebrow">Frozen target</p><pre>${escapeHtml(target.statement)}</pre></div>` : ""}
+        ${snapshot ? `<dl class="meta"><div><dt>Snapshot</dt><dd><code class="inline">${escapeHtml(snapshot.snapshot_id || "—")}</code></dd></div><div><dt>Extracted</dt><dd>${escapeHtml(snapshot.extracted_local || "—")}</dd></div><div><dt>Source run</dt><dd>${escapeHtml(snapshot.source_run || "—")}</dd></div><div><dt>Loaded seed</dt><dd>${escapeHtml(snapshot.loaded_seed || "—")}</dd></div></dl>`
+          : run ? `<dl class="meta"><div><dt>Run</dt><dd><code class="inline">${escapeHtml(run.id)}</code></dd></div><div><dt>Updated</dt><dd>${escapeHtml(run.updated_at || run.created_at || "—")}</dd></div><div><dt>Verified</dt><dd>${escapeHtml(run.counts && run.counts.verified != null ? run.counts.verified : "—")}</dd></div><div><dt>Relations</dt><dd>${escapeHtml(run.counts && run.counts.relations != null ? run.counts.relations : "—")}</dd></div></dl>` : ""}`;
+      return;
+    }
+    const related = graph.edges.filter((edge) => edge.source === node.id || edge.target === node.id);
+    const relatedIds = [...new Set(related.map((edge) => edge.source === node.id ? edge.target : edge.source))]
+      .filter((id) => id !== node.id && graph.nodes.some((entry) => entry.id === id));
+    const file = node.file ? String(node.file) : "";
+    const lineSuffix = node.line ? `#L${node.line}` : "";
+    const sourceUrl = file ? `https://github.com/${state.base.repository}/blob/main/${file.split("/").map(encodeURIComponent).join("/")}${lineSuffix}` : "";
+    panel.innerHTML = `
+      <span class="badge ${escapeHtml(node.status)}">${escapeHtml(node.status)}${node.role ? " · " + escapeHtml(node.role) : ""}</span>
+      <h2>${escapeHtml(node.id)}</h2>
+      ${node.statement ? `<pre>${escapeHtml(node.statement)}</pre>` : ""}
+      ${node.use ? `<p><strong>Use:</strong> ${escapeHtml(node.use)}</p>` : ""}
+      <dl class="meta">
+        ${node.parent ? `<div><dt>Parent</dt><dd><button class="btn" type="button" data-node="${escapeHtml(node.parent)}">${escapeHtml(node.parent)}</button></dd></div>` : ""}
+        ${node.verifiedAt ? `<div><dt>Verified</dt><dd>${escapeHtml(node.verifiedAt)}</dd></div>` : ""}
+        ${node.refutedBy ? `<div><dt>Refuted by</dt><dd><button class="btn" type="button" data-node="${escapeHtml(node.refutedBy)}">${escapeHtml(node.refutedBy)}</button></dd></div>` : ""}
+        ${node.supersededBy ? `<div><dt>Superseded by</dt><dd>${escapeHtml(node.supersededBy)}</dd></div>` : ""}
+        ${node.role ? `<div><dt>Role</dt><dd>${escapeHtml(node.role)}</dd></div>` : ""}
+        ${file ? `<div><dt>Source file</dt><dd><a class="lime" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">${escapeHtml(file)}${node.line ? ":" + escapeHtml(node.line) : ""} ↗</a></dd></div>` : ""}
+        ${node.sha256 ? `<div><dt>Goal hash</dt><dd><code class="inline">${escapeHtml(node.sha256)}</code></dd></div>` : ""}
+        <div><dt>Connections</dt><dd>${related.length} edge${related.length === 1 ? "" : "s"} · ${(graph.edges.filter((edge) => edge.target === node.id)).length} incoming · ${(graph.edges.filter((edge) => edge.source === node.id)).length} outgoing</dd></div>
+      </dl>
+      ${relatedIds.length ? `<div class="related"><h3>Connected goals</h3><div class="related-list">${relatedIds.slice(0, 28).map((id) => `<button type="button" data-node="${escapeHtml(id)}">${escapeHtml(shortId(id))}</button>`).join("")}</div></div>` : ""}`;
+    panel.querySelectorAll("button[data-node]").forEach((button) => button.addEventListener("click", () => {
+      const target = state.nodes.find((entry) => entry.id === button.dataset.node);
+      if (target) selectNode(target, true);
+    }));
+  }
+
+  function selectNode(node, center) {
+    if (!node) return;
+    if (!state.visibleStatuses.has(node.status)) {
+      state.visibleStatuses.add(node.status);
+      renderFilters();
+      applyVisibility();
+    }
+    setHighlight(node);
+    if (center) {
+      const transform = d3.zoomIdentity.translate(state.width / 2 - node.x * 1.1, state.height / 2 - node.y * 1.1).scale(1.1);
+      svg.transition().duration(360).call(zoom.transform, transform);
+    }
+  }
+
+  function visibleNodes() {
+    return state.nodes.filter((node) => state.visibleStatuses.has(node.status));
+  }
+
+  function visibleLinks() {
+    const ids = new Set(visibleNodes().map((node) => node.id));
+    return state.links.filter((edge) => state.visibleEdges.has(edge.kind) && ids.has(edge.source.id) && ids.has(edge.target.id));
+  }
+
+  function applyVisibility() {
+    const nodes = visibleNodes();
+    const ids = new Set(nodes.map((node) => node.id));
+    const search = state.search.trim().toLowerCase();
+    const matches = search ? new Set(nodes.filter((node) => {
+      const haystack = `${node.id} ${node.statement || ""} ${node.use || ""} ${node.role || ""}`.toLowerCase();
+      return haystack.includes(search);
+    }).map((node) => node.id)) : null;
+    nodeLayer.selectAll("g.node")
+      .style("display", (d) => ids.has(d.id) ? null : "none")
+      .classed("dim", (d) => Boolean(matches && !matches.has(d.id)))
+      .classed("match", (d) => Boolean(matches && matches.has(d.id)));
+    linkLayer.selectAll("line.edge")
+      .classed("dim", (edge) => matches ? !matches.has(edge.source.id) && !matches.has(edge.target.id) : false)
+      .style("display", (edge) => state.visibleEdges.has(edge.kind) && ids.has(edge.source.id) && ids.has(edge.target.id) ? null : "none");
+    const empty = ids.size === 0;
+    $("#empty").hidden = !empty;
+    if (search && matches && matches.size === 1) {
+      const first = nodes.find((node) => matches.has(node.id));
+      if (first && state.selectedNode !== first.id) setHighlight(first);
+    }
+  }
+
+  function renderGraph() {
+    const graph = state.graph;
+    if (!graph) return;
+    const links = state.links;
+    const nodes = state.nodes;
+    noteLayer.selectAll("*").remove();
+    if (state.view === "layered" && state.layoutNotes) {
+      const notes = state.layoutNotes;
+      if (notes.dividerX !== null && notes.dividerX !== undefined) {
+        noteLayer.append("line")
+          .attr("class", "layer-divider")
+          .attr("x1", notes.dividerX).attr("x2", notes.dividerX)
+          .attr("y1", 12).attr("y2", Math.max(24, notes.height - 12));
+      }
+      for (const label of notes.labels || []) {
+        noteLayer.append("text")
+          .attr("class", "layer-label")
+          .attr("x", label.x).attr("y", label.y)
+          .attr("text-anchor", "middle")
+          .text(label.text);
+      }
+    }
+    const link = linkLayer.selectAll("line.edge").data(links, (edge) => `${edge.kind}:${edge.source.id || edge.source}:${edge.target.id || edge.target}:${edge.relationId || ""}`);
+    link.exit().remove();
+    link.enter().append("line")
+      .attr("class", (edge) => `edge ${edge.kind}`)
+      .attr("marker-end", (edge) => edge.kind === "relation" ? "url(#arrow-relation)" : edge.kind === "dependsOn" ? "url(#arrow-depends)" : edge.kind === "reference" ? "url(#arrow-reference)" : null)
+      .merge(link)
+      .attr("x1", (edge) => edge.source.x || 0).attr("y1", (edge) => edge.source.y || 0)
+      .attr("x2", (edge) => edge.target.x || 0).attr("y2", (edge) => edge.target.y || 0)
+      .style("display", (edge) => state.visibleEdges.has(edge.kind) ? null : "none");
+    const node = nodeLayer.selectAll("g.node").data(nodes, (entry) => entry.id);
+    node.exit().remove();
+    const radiusFor = (entry) => state.view === "layered"
+      ? (entry.target ? 9.5 : 6.5)
+      : (entry.target ? 8.5 : entry.status === "verified" ? 3.2 : 4);
+    const layered = state.view === "layered";
+    const enter = node.enter().append("g")
+      .attr("class", (entry) => `node ${entry.status}${entry.target ? " target" : ""}${entry.hub ? " hub" : ""}`);
+    enter.append("circle").attr("r", radiusFor);
+    enter.append("text").attr("class", "node-label").attr("x", layered ? 0 : 7).attr("y", layered ? 16 : 3).text((entry) => layered ? layerLabel(entry.id) : shortId(entry.id));
+    const all = enter.merge(node);
+    all.select("circle").attr("r", radiusFor);
+    all.select("text.node-label")
+      .attr("x", layered ? 0 : 7)
+      .attr("y", layered ? 16 : 3)
+      .attr("text-anchor", layered ? "middle" : null)
+      .text((entry) => layered ? layerLabel(entry.id) : shortId(entry.id));
+    if (state.view === "force" && state.simulation) {
+      all.call(d3.drag()
+        .on("start", (event, entry) => { if (!event.active) state.simulation.alphaTarget(0.15).restart(); entry.fx = entry.x; entry.fy = entry.y; })
+        .on("drag", (event, entry) => { entry.fx = event.x; entry.fy = event.y; entry.x = event.x; entry.y = event.y; updatePositions(); })
+        .on("end", (event, entry) => { if (!event.active) state.simulation.alphaTarget(0); entry.fx = null; entry.fy = null; }));
+    } else {
+      all.on(".drag", null);
+    }
+    all.on("click", (event, entry) => { event.stopPropagation(); selectNode(entry, false); });
+    all.on("mouseenter", (event, entry) => showTooltip(event, entry));
+    all.on("mousemove", (event, entry) => moveTooltip(event));
+    all.on("mouseleave", hideTooltip);
+    all.attr("transform", (entry) => `translate(${entry.x || 0},${entry.y || 0})`);
+    all.classed("selected", (entry) => entry.id === state.selectedNode);
+    applyVisibility();
+    $("#loading").hidden = true;
+  }
+
+  function updatePositions() {
+    linkLayer.selectAll("line.edge")
+      .attr("x1", (edge) => edge.source.x || 0).attr("y1", (edge) => edge.source.y || 0)
+      .attr("x2", (edge) => edge.target.x || 0).attr("y2", (edge) => edge.target.y || 0);
+    nodeLayer.selectAll("g.node").attr("transform", (entry) => `translate(${entry.x || 0},${entry.y || 0})`);
+  }
+
+  function showTooltip(event, node) {
+    const tooltip = $("#tooltip");
+    tooltip.hidden = false;
+    tooltip.innerHTML = `<strong>${escapeHtml(node.id)}</strong><span>${escapeHtml(node.status)}${node.role ? " · " + escapeHtml(node.role) : ""}</span>`;
+    moveTooltip(event);
+  }
+  function moveTooltip(event) {
+    const wrap = $("#graphWrap").getBoundingClientRect();
+    const tooltip = $("#tooltip");
+    const x = Math.min(event.clientX - wrap.left + 14, wrap.width - tooltip.offsetWidth - 8);
+    const y = Math.max(8, event.clientY - wrap.top - 12);
+    tooltip.style.left = `${Math.max(8, x)}px`;
+    tooltip.style.top = `${y}px`;
+  }
+  function hideTooltip() { $("#tooltip").hidden = true; }
+
+  function fitGraph(animate = true) {
+    const nodes = visibleNodes();
+    if (!nodes.length) return;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const node of nodes) {
+      minX = Math.min(minX, node.x || 0); maxX = Math.max(maxX, node.x || 0);
+      minY = Math.min(minY, node.y || 0); maxY = Math.max(maxY, node.y || 0);
+    }
+    const dx = Math.max(80, maxX - minX), dy = Math.max(80, maxY - minY);
+    const scale = Math.min(2.2, 0.9 / Math.max(dx / state.width, dy / state.height));
+    const transform = d3.zoomIdentity
+      .translate(state.width / 2, state.height / 2)
+      .scale(scale)
+      .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
+    if (animate) svg.transition().duration(450).call(zoom.transform, transform);
+    else svg.call(zoom.transform, transform);
+  }
+
+  const LAYOUT_EDGES = new Set(["parent", "dependsOn", "relation", "certificate", "reference"]);
+
+  // Port of the dashboard's target-depth layered layout (src/dashboard/proof-graph.ts):
+  // parent-grouped columns, persistent ordering, compact cells, centered bands and
+  // labelled columns for unassigned/detached/unrouted nodes.
+  function layoutLayered(nodes, links, graph) {
+    const layoutNodes = nodes.filter((node) => state.visibleStatuses.has(node.status));
+    const layoutIds = new Set(layoutNodes.map((node) => node.id));
+    const support = new Map();
+    const addToMap = (map, from, to) => {
+      if (!map.has(from)) map.set(from, new Set());
+      map.get(from).add(to);
+    };
+    for (const edge of links) {
+      if (!LAYOUT_EDGES.has(edge.kind)) continue;
+      const source = edge.source.id;
+      const target = edge.target.id;
+      if (!layoutIds.has(source) || !layoutIds.has(target)) continue;
+      if (edge.kind === "parent") addToMap(support, source, target);
+      else addToMap(support, target, source);
+    }
+    const targetId = (graph.target && (graph.target.id || graph.target.name)) ||
+      (layoutNodes.find((node) => node.target) || nodes.find((node) => node.target) || {}).id || "sunny_classification";
+    const startId = layoutIds.has(targetId) ? targetId :
+      (layoutNodes.find((node) => node.id === "sunny_classification") || {}).id;
+    const children = new Map();
+    for (const node of layoutNodes) {
+      if (node.parent && layoutIds.has(node.parent)) addToMap(children, node.parent, node.id);
+    }
+    const depth = new Map();
+    if (startId) {
+      depth.set(startId, 0);
+      const queue = [startId];
+      for (let head = 0; head < queue.length; head++) {
+        const current = queue[head];
+        const next = [...(support.get(current) || []), ...(children.get(current) || [])];
+        for (const id of next) {
+          if (!layoutIds.has(id)) continue;
+          const nextDepth = depth.get(current) + 1;
+          if (!depth.has(id) || nextDepth < depth.get(id)) {
+            depth.set(id, nextDepth);
+            queue.push(id);
+          }
+        }
+      }
+    }
+    let maxDepth = 0;
+    for (const value of depth.values()) maxDepth = Math.max(maxDepth, value);
+    const layers = new Map();
+    const unassigned = [];
+    for (const node of layoutNodes) {
+      if (depth.has(node.id)) {
+        const d = depth.get(node.id);
+        if (!layers.has(d)) layers.set(d, []);
+        layers.get(d).push(node);
+      } else {
+        unassigned.push(node);
+      }
+    }
+    const unassignedColumns = [];
+    if (unassigned.length) {
+      const unassignedIds = new Set(unassigned.map((node) => node.id));
+      const rootless = [];
+      const detached = [];
+      const unroutedRoots = [];
+      const localChildren = new Map();
+      const localDepth = new Map();
+      const localQueue = [];
+      for (const node of unassigned) {
+        if (node.parent && unassignedIds.has(node.parent)) {
+          addToMap(localChildren, node.parent, node.id);
+        } else {
+          localDepth.set(node.id, 0);
+          localQueue.push(node.id);
+          if (!node.parent) rootless.push(node);
+          else if (!layoutIds.has(node.parent)) detached.push(node);
+          else unroutedRoots.push(node);
+        }
+      }
+      for (let head = 0; head < localQueue.length; head++) {
+        const current = localQueue[head];
+        for (const id of localChildren.get(current) || []) {
+          if (localDepth.has(id)) continue;
+          localDepth.set(id, localDepth.get(current) + 1);
+          localQueue.push(id);
+        }
+      }
+      let localMax = 0;
+      for (const node of unassigned) {
+        if (!localDepth.has(node.id)) {
+          localDepth.set(node.id, 0);
+          unroutedRoots.push(node);
+        }
+        localMax = Math.max(localMax, localDepth.get(node.id));
+      }
+      if (rootless.length) unassignedColumns.push({ nodes: rootless, label: "Unassigned (no parent) · " + rootless.length });
+      if (detached.length) unassignedColumns.push({ nodes: detached, label: "Detached (missing parent) · " + detached.length });
+      if (unroutedRoots.length) unassignedColumns.push({ nodes: unroutedRoots, label: "Unrouted (parent hidden) · " + unroutedRoots.length });
+      for (let level = 1; level <= localMax; level++) {
+        const levelNodes = unassigned.filter((node) => localDepth.get(node.id) === level);
+        if (levelNodes.length) {
+          unassignedColumns.push({
+            nodes: levelNodes,
+            label: (level === 1 ? "Unrouted child · " : "Unrouted child " + level + " · ") + levelNodes.length,
+          });
+        }
+      }
+    }
+    const CELL_W = 112;
+    const CELL_H = 36;
+    const GROUP_GAP = 12;
+    const AREA_GAP = 56;
+    const layoutState = state.layoutState || (state.layoutState = { order: {}, groups: {} });
+    const bands = [];
+    let totalWidth = 40;
+    let maxHeight = 0;
+    let previousIndex = new Map();
+    let dividerX = null;
+    const labels = [];
+    const groupKey = (node) => node.parent || ((support.get(node.id) && [...support.get(node.id)][0]) || "__unrouted");
+    const groupParentIndex = (groupNodes) => {
+      let total = 0;
+      let count = 0;
+      for (const node of groupNodes) {
+        const parents = [...(support.get(node.id) || [])];
+        if (node.parent) parents.push(node.parent);
+        for (const parent of parents) {
+          if (previousIndex.has(parent)) {
+            total += previousIndex.get(parent);
+            count++;
+          }
+        }
+      }
+      return count ? total / count : Number.POSITIVE_INFINITY;
+    };
+    const columnSpecs = [];
+    for (let d = 0; d <= maxDepth; d++) if ((layers.get(d) || []).length) columnSpecs.push({ nodes: layers.get(d), unassigned: false });
+    for (const column of unassignedColumns) columnSpecs.push({ nodes: column.nodes, unassigned: true, label: column.label });
+    let startedUnassigned = false;
+    for (const spec of columnSpecs) {
+      const layer = spec.nodes;
+      if (!layer.length) continue;
+      if (spec.unassigned && !startedUnassigned) {
+        dividerX = totalWidth + AREA_GAP / 2;
+        totalWidth += AREA_GAP;
+        startedUnassigned = true;
+      }
+      const grouped = new Map();
+      for (const node of layer) {
+        const key = groupKey(node);
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(node);
+      }
+      const groupKeys = [...grouped.keys()];
+      groupKeys.sort((left, right) => {
+        const pl = groupParentIndex(grouped.get(left));
+        const pr = groupParentIndex(grouped.get(right));
+        if (pl !== pr) return pl - pr;
+        const ol = Object.prototype.hasOwnProperty.call(layoutState.groups, left) ? layoutState.groups[left] : 9999;
+        const or = Object.prototype.hasOwnProperty.call(layoutState.groups, right) ? layoutState.groups[right] : 9999;
+        return ol - or || left.localeCompare(right);
+      });
+      const ordered = [];
+      for (const key of groupKeys) {
+        const group = grouped.get(key);
+        group.sort((left, right) => {
+          const ol = Object.prototype.hasOwnProperty.call(layoutState.order, left.id) ? layoutState.order[left.id] : 9999;
+          const or = Object.prototype.hasOwnProperty.call(layoutState.order, right.id) ? layoutState.order[right.id] : 9999;
+          return ol - or || left.id.localeCompare(right.id);
+        });
+        ordered.push(...group);
+      }
+      const heightForLayer = ordered.length * CELL_H + (groupKeys.length - 1) * GROUP_GAP;
+      bands.push({ start: totalWidth, nodes: ordered, height: heightForLayer, unassigned: spec.unassigned });
+      if (spec.unassigned) {
+        labels.push({ x: totalWidth + 24 + CELL_W / 2, y: 24, text: spec.label });
+      }
+      totalWidth += CELL_W + 24;
+      maxHeight = Math.max(maxHeight, heightForLayer);
+      previousIndex = new Map();
+      ordered.forEach((node, index) => previousIndex.set(node.id, index));
+      ordered.forEach((node, index) => {
+        const key = groupKey(node);
+        layoutState.order[node.id] = index;
+        layoutState.groups[key] = groupKeys.indexOf(key);
+      });
+    }
+    let width = Math.max(900, totalWidth + 24);
+    let height = Math.max(600, maxHeight + 86);
+    const positions = new Map();
+    for (const band of bands) {
+      const bandY = 42 + Math.max(0, (height - 62 - band.height) / 2);
+      let y = 0;
+      let prevGroup = null;
+      for (const node of band.nodes) {
+        const key = groupKey(node);
+        if (prevGroup !== null && key !== prevGroup) y += GROUP_GAP;
+        positions.set(node.id, { x: band.start + 24 + CELL_W / 2, y: bandY + y + CELL_H / 2 });
+        y += CELL_H;
+        prevGroup = key;
+      }
+    }
+    let placedMaxX = 0;
+    let placedMaxY = 0;
+    for (const position of positions.values()) {
+      placedMaxX = Math.max(placedMaxX, position.x + CELL_W / 2 + 24);
+      placedMaxY = Math.max(placedMaxY, position.y + CELL_H / 2 + 32);
+    }
+    width = Math.max(width, placedMaxX);
+    height = Math.max(height, placedMaxY);
+    for (const node of nodes) {
+      const position = positions.get(node.id);
+      if (position) {
+        node.x = position.x;
+        node.y = position.y;
+      } else {
+        node.x = 0;
+        node.y = 0;
+      }
+    }
+    state.layoutNotes = { dividerX, labels, width, height };
+  }
+
+  function initialViewTransform() {
+    if (state.view === "layered") {
+      const target = state.nodes.find((node) => node.target) ||
+        state.nodes.find((node) => node.id === "sunny_classification") ||
+        state.nodes.find((node) => state.visibleStatuses.has(node.status));
+      if (target) {
+        const notes = state.layoutNotes || { width: state.width, height: state.height };
+        const fitScale = (state.width - 24) / Math.max(1, notes.width);
+        const scale = Math.max(0.45, Math.min(1, fitScale));
+        const tx = Math.max(12, (state.width - notes.width * scale) / 2);
+        const ty = state.height * 0.45 - target.y * scale;
+        svg.call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+        return;
+      }
+    }
+    fitGraph(false);
+  }
+
+  function buildLayout() {
+    graphSize();
+    if (state.simulation) state.simulation.stop();
+    state.simulation = null;
+    const graph = state.graph;
+    const nodes = graph.nodes.map((entry) => ({
+      ...entry,
+      x: undefined, y: undefined, vx: 0, vy: 0,
+    }));
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const links = graph.edges
+      .filter((edge) => byId.has(edge.source) && byId.has(edge.target) && edge.source !== edge.target)
+      .map((edge) => ({ ...edge, source: byId.get(edge.source), target: byId.get(edge.target) }));
+    const degree = new Map();
+    for (const edge of links) {
+      degree.set(edge.source.id, (degree.get(edge.source.id) || 0) + 1);
+      degree.set(edge.target.id, (degree.get(edge.target.id) || 0) + 1);
+    }
+    nodes.forEach((node) => { node.hub = (degree.get(node.id) || 0) >= 24; });
+    state.nodes = nodes;
+    state.links = links;
+    if (state.view === "layered") {
+      layoutLayered(nodes, links, graph);
+      renderGraph();
+      initialViewTransform();
+      return;
+    }
+    nodes.sort((left, right) => Number(left.target === true) - Number(right.target === true) || Number(left.hub) - Number(right.hub));
+    const total = nodes.length;
+    nodes.forEach((node, index) => {
+      const angle = index * 2.399963229728653;
+      const radius = 18 + Math.sqrt(index + 1) * 17;
+      node.x = state.width / 2 + Math.cos(angle) * radius;
+      node.y = state.height / 2 + Math.sin(angle) * radius;
+    });
+    const forceLinks = links.filter((edge) => edge.kind === "parent" || edge.kind === "dependsOn" || edge.kind === "relation" || edge.kind === "reference");
+    const simulation = d3.forceSimulation(nodes)
+      .force("link", d3.forceLink(forceLinks).id((node) => node.id)
+        .distance((edge) => edge.kind === "relation" ? 54 : edge.kind === "parent" ? 27 : 21)
+        .strength((edge) => edge.kind === "relation" ? 0.38 : 0.1))
+      .force("charge", d3.forceManyBody().strength((node) => node.target ? -360 : node.status === "verified" ? -16 : -30).theta(0.9))
+      .force("center", d3.forceCenter(state.width / 2, state.height / 2))
+      .force("collision", d3.forceCollide().radius((node) => node.target ? 14 : 4.8).iterations(1))
+      .force("x", d3.forceX(state.width / 2).strength(0.015))
+      .force("y", d3.forceY(state.height / 2).strength(0.015))
+      .alphaDecay(0.045)
+      .velocityDecay(0.42)
+      .stop();
+    simulation.tick(Math.min(140, 70 + Math.round(total / 12)));
+    state.simulation = simulation;
+    simulation.on("tick", updatePositions);
+    renderGraph();
+    fitGraph(false);
+  }
+
+  async function loadRun(runId) {
+    const run = state.runs.find((entry) => entry.id === runId) || state.runs[state.runs.length - 1];
+    if (!run) return;
+    state.selectedRun = run.id;
+    $("#loading").hidden = false;
+    $("#empty").hidden = true;
+    try {
+      let data;
+      if (run.current) data = state.base;
+      else if (state.runCache.has(run.file)) data = state.runCache.get(run.file);
+      else {
+        const response = await fetch(run.file, { cache: "no-cache" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        data = await response.json();
+        state.runCache.set(run.file, data);
+      }
+      const graph = {
+        nodes: (data.nodes || []).map((node) => ({ ...node, status: node.status || "pending" })),
+        edges: data.edges || [],
+        counts: data.counts || {},
+        target: data.target || {},
+      };
+      state.graph = graph;
+      state.selectedNode = null;
+      state.layoutState = { order: {}, groups: {} };
+      state.layoutNotes = { dividerX: null, labels: [], width: state.width, height: state.height };
+      graphSize();
+      renderStats();
+      renderFilters();
+      renderRuns();
+      renderFrontier();
+      renderPanel(null);
+      buildLayout();
+      document.title = `Sunny Lines Proof Graph · ${run.label}`;
+      const eyebrow = state.base && run.current && state.base.snapshot
+        ? `Snapshot ${state.base.snapshot.snapshot_id || "current"} · ${state.base.snapshot.extracted_local || ""}`
+        : `Historical run · ${run.label}`;
+      $("#runEyebrow").textContent = eyebrow;
+    } catch (error) {
+      $("#loading").hidden = true;
+      $("#empty").hidden = false;
+      $("#empty").textContent = `Could not load graph data: ${error.message}`;
+    }
+  }
+
+  async function init() {
+    graphSize();
+    updateViewUI();
+    try {
+      const response = await fetch("proof-graph.json", { cache: "no-cache" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      state.base = await response.json();
+      state.runs = Array.isArray(state.base.runs) && state.base.runs.length ? state.base.runs : [{ id: "current", label: "Current snapshot", file: "proof-graph.json", current: true, counts: state.base.counts }];
+      state.selectedRun = (state.runs.find((run) => run.current) || state.runs[state.runs.length - 1]).id;
+      $("#runSelect").addEventListener("change", (event) => loadRun(event.target.value));
+      document.querySelectorAll("#viewToggle button").forEach((button) => {
+        button.addEventListener("click", () => {
+          const view = button.dataset.view;
+          if (!view || view === state.view) return;
+          state.view = view;
+          state.visibleStatuses = defaultStatusesFor(view);
+          state.visibleEdges = new Set(DEFAULT_EDGES);
+          updateViewUI();
+          renderFilters();
+          setHighlight(null);
+          buildLayout();
+        });
+      });
+      const search = $("#search");
+      search.addEventListener("input", () => { state.search = search.value; applyVisibility(); });
+      search.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && state.search.trim()) {
+          const match = state.nodes.find((node) => state.visibleStatuses.has(node.status) &&
+            `${node.id} ${node.statement || ""} ${node.use || ""}`.toLowerCase().includes(state.search.trim().toLowerCase()));
+          if (match) selectNode(match, true);
+        }
+      });
+      $("#fitBtn").addEventListener("click", () => fitGraph());
+      $("#resetBtn").addEventListener("click", () => {
+        state.visibleStatuses = defaultStatusesFor(state.view);
+        state.visibleEdges = new Set(DEFAULT_EDGES);
+        state.search = "";
+        search.value = "";
+        renderFilters();
+        setHighlight(null);
+        buildLayout();
+      });
+      window.addEventListener("resize", () => {
+        graphSize();
+        if (!state.nodes.length) return;
+        if (state.view === "layered") initialViewTransform(); else fitGraph(false);
+      });
+      await loadRun(state.selectedRun);
+    } catch (error) {
+      $("#loading").hidden = true;
+      $("#empty").hidden = false;
+      $("#empty").textContent = `Could not load proof graph: ${error.message}`;
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

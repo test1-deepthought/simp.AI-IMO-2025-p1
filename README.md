@@ -1,5 +1,7 @@
 # simp.AI-IMO-2025-p1
 
+**[Open the interactive proof graph →](https://test1-deepthought.github.io/simp.AI-IMO-2025-p1/graph/)**
+
 ## Note:
 * Fully autonomous AI solution generation
 * No human involvement apart from the initial prompt
