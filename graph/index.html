@@ -66,7 +66,7 @@ select{background:var(--bg);color:var(--text);border:1px solid var(--line-2);bor
 .edge.dependsOn{stroke:#6f93ad;stroke-width:1;opacity:.45;stroke-dasharray:4 4}
 .edge.relation{stroke:var(--purple);stroke-width:1.5;opacity:.86}
 .edge.certificate{stroke:var(--lime);stroke-width:1;opacity:.65;stroke-dasharray:2 4}
-.edge.reference{stroke:#738596;stroke-width:.8;opacity:.2;stroke-dasharray:2 5}
+.edge.reference{stroke:#8ba7be;stroke-width:1.15;opacity:.58;stroke-dasharray:5 4}
 .edge.dim{opacity:.06 !important}
 .node{cursor:pointer;transition:opacity .15s}
 .node circle{stroke:#09131d;stroke-width:1}
@@ -193,7 +193,7 @@ footer span{margin-right:auto}
   const COLORS = { verified: "#b5fb78", pending: "#ffcb81", refuted: "#ff948e", superseded: "#7d8b99" };
   const STATUSES = ["verified", "pending", "refuted", "superseded"];
   const EDGE_KINDS = ["parent", "dependsOn", "relation", "certificate", "reference"];
-  const EDGE_LABELS = { parent: "Parent", dependsOn: "Depends on", relation: "Certified", certificate: "Certificate", reference: "Source refs" };
+  const EDGE_LABELS = { parent: "Parent", dependsOn: "Depends on", relation: "Certified", certificate: "Certificate", reference: "Source refs (approx)" };
   const DEFAULT_EDGES = new Set(["parent", "dependsOn", "relation", "certificate", "reference"]);
   const state = {
     base: null,
@@ -231,7 +231,7 @@ footer span{margin-right:auto}
   const svg = d3.select("#graph");
   const viewport = svg.append("g").attr("id", "viewport");
   const defs = svg.append("defs");
-  for (const [id, color] of [["arrow-relation", "#d3b4ff"], ["arrow-depends", "#6f93ad"], ["arrow-reference", "#738596"]]) {
+  for (const [id, color] of [["arrow-relation", "#d3b4ff"], ["arrow-depends", "#6f93ad"], ["arrow-reference", "#8ba7be"]]) {
     defs.append("marker")
       .attr("id", id).attr("viewBox", "0 -4 8 8")
       .attr("refX", 10).attr("refY", 0).attr("markerWidth", 5).attr("markerHeight", 5)
