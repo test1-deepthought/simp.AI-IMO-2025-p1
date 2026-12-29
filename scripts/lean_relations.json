@@ -1,0 +1,26 @@
+{
+  "relations": [
+    {
+      "id": "covers-imply-sunny-sufficient",
+      "kind": "requires-all",
+      "premises": [
+        "zero_sunny_cover",
+        "saturated_axis_cover",
+        "three_sunny_cover"
+      ],
+      "conclusion": "sunny_sufficient",
+      "evidence": "relation_covers_imply_sunny_sufficient"
+    },
+    {
+      "id": "parts-imply-sunny-classification",
+      "kind": "requires-all",
+      "premises": [
+        "forward_small",
+        "two_sunny_general",
+        "sunny_sufficient"
+      ],
+      "conclusion": "sunny_classification",
+      "evidence": "relation_parts_imply_sunny_classification"
+    }
+  ]
+}

@@ -5,7 +5,12 @@ The graph is built from the assembled Lean proof in `lean/main.lean`:
 
 - one node per top-level theorem/lemma/definition in `lean/main.lean`
 - `sunny_classification` is marked as the verified target
-- approximate `reference` edges from declaration identifier references
+- with `--extract-lean-uses`, exact `uses` edges extracted by Lean from
+  elaborated declaration types and proof terms (dashboard-style Lean uses)
+- with `--extract-lean-uses`, Lean-checked `requires-all` certified relations
+  from `scripts/lean_relations.json` and `scripts/lean_relation_certificates.lean`
+- without Lean extraction, approximate `reference` edges from source identifier
+  scanning remain available as a local fallback
 - source file and line metadata for direct GitHub links
 - route notes transcribed from the README proof route
 
@@ -15,6 +20,7 @@ the source snapshots from which `main.lean` was assembled and are still
 available in the repository.
 
 Usage:
+  python3 scripts/build_proof_graph.py --output-dir graph --extract-lean-uses --lean-project lean
   python3 scripts/build_proof_graph.py --output-dir graph
 """
 from __future__ import annotations
@@ -25,6 +31,8 @@ import datetime
 import hashlib
 import json
 import re
+import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -110,7 +118,90 @@ def write_json(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
-def build_graph(repo_root: Path) -> dict[str, Any]:
+def declaration_names(repo_root: Path) -> list[str]:
+    main_path = repo_root / "lean/main.lean"
+    if not main_path.is_file():
+        raise SystemExit(f"Missing assembled Lean proof: {main_path}")
+    return [match.group(2) for match in DECLARATION_RE.finditer(main_path.read_text(encoding="utf-8"))]
+
+
+def load_lean_relations() -> list[dict[str, Any]]:
+    path = Path(__file__).resolve().parent / "lean_relations.json"
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    relations = data.get("relations", []) if isinstance(data, dict) else []
+    if not isinstance(relations, list):
+        raise SystemExit(f"Invalid relation specification: {path}")
+    return [relation for relation in relations if isinstance(relation, dict)]
+
+
+def extract_lean_uses(repo_root: Path, lean_project: Path, names: list[str]) -> dict[str, dict[str, Any]]:
+    """Run Lean on main.lean with a small metaprogram to extract exact direct uses."""
+    if not lean_project.is_dir():
+        raise SystemExit(f"Lean project directory not found: {lean_project}")
+    script_dir = Path(__file__).resolve().parent
+    template_path = script_dir / "lean_uses_extractor.lean"
+    if not template_path.is_file():
+        raise SystemExit(f"Missing Lean extractor template: {template_path}")
+    main_path = repo_root / "lean/main.lean"
+    main_text = main_path.read_text(encoding="utf-8")
+    body = "\n".join(
+        line for line in main_text.splitlines()
+        if not re.match(r"^\s*import\s+", line)
+    )
+    targets = ", ".join(f"`{name}" for name in names)
+    extractor = template_path.read_text(encoding="utf-8").replace("__TARGET_NAMES__", targets)
+    certificate_path = script_dir / "lean_relation_certificates.lean"
+    certificates = certificate_path.read_text(encoding="utf-8") if certificate_path.is_file() else ""
+    source = f"import Mathlib\nimport Lean\n\n{body}\n\n{certificates}\n\n{extractor}\n"
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile("w", suffix=".lean", encoding="utf-8", delete=False) as handle:
+            handle.write(source)
+            temporary = Path(handle.name)
+        completed = subprocess.run(
+            ["lake", "env", "lean", str(temporary)],
+            cwd=str(lean_project),
+            text=True,
+            capture_output=True,
+            timeout=600,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise SystemExit(f"Lean use extraction timed out after {error.timeout}s") from error
+    except OSError as error:
+        raise SystemExit(f"Could not run Lean use extraction: {error}") from error
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout or "Lean use extraction failed").strip()
+        raise SystemExit(f"Lean use extraction failed (exit {completed.returncode}):\n{detail[-4000:]}")
+    marker = re.search(r"SIMP_LEAN_USES:(\{.*\})", completed.stdout)
+    if not marker:
+        detail = (completed.stdout or completed.stderr or "").strip()
+        raise SystemExit(f"Lean use extraction produced no SIMP_LEAN_USES payload:\n{detail[-4000:]}")
+    payload = json.loads(marker.group(1))
+    rows: dict[str, dict[str, Any]] = {}
+    for row in payload.get("declarations", []):
+        if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+            continue
+        rows[row["name"]] = {
+            "uses": sorted({str(value) for value in row.get("uses", []) if isinstance(value, str)}),
+            "axioms": [str(value) for value in row.get("axioms", []) if isinstance(value, str)],
+            "hasSorry": row.get("hasSorry") is True,
+        }
+    missing = [name for name in names if name not in rows]
+    if missing:
+        raise SystemExit("Lean use extraction did not return declarations: " + ", ".join(missing))
+    return rows
+
+
+def build_graph(
+    repo_root: Path,
+    exact_uses: dict[str, dict[str, Any]] | None = None,
+    relations: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     main_path = repo_root / "lean/main.lean"
     if not main_path.is_file():
         raise SystemExit(f"Missing assembled Lean proof: {main_path}")
@@ -162,6 +253,13 @@ def build_graph(repo_root: Path) -> dict[str, Any]:
             node["role"] = "target"
         if name in ROUTE_NOTES:
             node["use"] = ROUTE_NOTES[name]
+        if exact_uses and name in exact_uses:
+            lean_info = exact_uses[name]
+            if lean_info.get("hasSorry"):
+                node["status"] = "pending"
+                node["hasSorry"] = True
+            if lean_info.get("axioms"):
+                node["axioms"] = lean_info["axioms"]
         nodes[name] = node
 
     edges: dict[tuple[str, str, str], dict[str, Any]] = {}
@@ -175,30 +273,83 @@ def build_graph(repo_root: Path) -> dict[str, Any]:
         edges[key] = edge
 
     reference_edges = 0
-    for entry in declarations:
-        name = entry["name"]
-        masked = mask_lean(entry["raw"])
-        referenced = sorted({
-            token for token in IDENTIFIER_RE.findall(masked)
-            if token in names and token != name
-        })
-        for other in referenced:
-            before = len(edges)
-            add_edge(other, name, "reference", approximate=True)
-            if len(edges) > before:
-                reference_edges += 1
+    uses_edges = 0
+    relation_edges = 0
+    verified_relations: list[dict[str, Any]] = []
+    if exact_uses is not None:
+        for entry in declarations:
+            name = entry["name"]
+            for other in exact_uses.get(name, {}).get("uses", []):
+                if other not in names or other == name:
+                    continue
+                before = len(edges)
+                add_edge(other, name, "uses", extracted="lean")
+                if len(edges) > before:
+                    uses_edges += 1
+        for relation in relations or []:
+            relation_id = str(relation.get("id") or "")
+            relation_kind = str(relation.get("kind") or "relation")
+            conclusion = str(relation.get("conclusion") or "")
+            evidence = str(relation.get("evidence") or "")
+            premises = [str(premise) for premise in relation.get("premises", []) if str(premise)]
+            if not relation_id or not conclusion or not premises or not evidence:
+                raise SystemExit(f"Invalid relation entry: {relation}")
+            missing = [name for name in [conclusion, *premises] if name not in nodes]
+            if missing:
+                raise SystemExit(f"Relation {relation_id} references unknown declarations: {', '.join(missing)}")
+            for premise in premises:
+                before = len(edges)
+                add_edge(
+                    premise,
+                    conclusion,
+                    "relation",
+                    relationKind=relation_kind,
+                    relationId=relation_id,
+                    relationStatus="verified",
+                    evidenceTheorem=evidence,
+                )
+                if len(edges) > before:
+                    relation_edges += 1
+            verified_relations.append({
+                "id": relation_id,
+                "kind": relation_kind,
+                "premises": premises,
+                "conclusion": conclusion,
+                "evidenceTheorem": evidence,
+                "status": "verified",
+            })
+    else:
+        for entry in declarations:
+            name = entry["name"]
+            masked = mask_lean(entry["raw"])
+            referenced = sorted({
+                token for token in IDENTIFIER_RE.findall(masked)
+                if token in names and token != name
+            })
+            for other in referenced:
+                before = len(edges)
+                add_edge(other, name, "reference", approximate=True)
+                if len(edges) > before:
+                    reference_edges += 1
 
     node_list = [nodes[name] for name in sorted(nodes, key=lambda value: (nodes[value].get("status") != "verified", value))]
-    edge_list = sorted(edges.values(), key=lambda edge: (edge["kind"], edge["source"], edge["target"]))
+    edge_order = {"parent": 0, "dependsOn": 1, "certificate": 2, "uses": 3, "reference": 4, "relation": 5}
+    edge_list = sorted(
+        edges.values(),
+        key=lambda edge: (edge_order.get(edge["kind"], 9), edge["source"], edge["target"]),
+    )
     target_node = nodes[TARGET_NAME]
+    target_verified = target_node["status"] == "verified"
     counts = {
         "total": len(node_list),
         "verified": sum(1 for node in node_list if node["status"] == "verified"),
         "pending": sum(1 for node in node_list if node["status"] == "pending"),
         "refuted": sum(1 for node in node_list if node["status"] == "refuted"),
         "superseded": sum(1 for node in node_list if node["status"] == "superseded"),
-        "relations": 0,
+        "relations": len(verified_relations),
         "parentEdges": 0,
+        "usesEdges": uses_edges,
+        "relationEdges": relation_edges,
         "edges": len(edge_list),
         "referenceEdges": reference_edges,
     }
@@ -217,8 +368,9 @@ def build_graph(repo_root: Path) -> dict[str, Any]:
         "pending": counts["pending"],
         "relations": counts["relations"],
         "target_approved": True,
-        "target_verified": True,
+        "target_verified": target_verified,
         "target_refuted": False,
+        "edge_source": "lean-environment" if exact_uses is not None else "source-scan",
     }
     current = {
         "id": "current",
@@ -241,10 +393,11 @@ def build_graph(repo_root: Path) -> dict[str, Any]:
             "name": TARGET_NAME,
             "statement": target_node["statement"],
             "approved": True,
-            "verified": True,
+            "verified": target_verified,
             "refuted": False,
             "node": target_node,
         },
+        "edge_source": "lean-environment" if exact_uses is not None else "source-scan",
         "plan_updated_at": extracted_utc,
         "created_at": extracted_utc,
         "counts": counts,
@@ -252,6 +405,7 @@ def build_graph(repo_root: Path) -> dict[str, Any]:
         "audit": {"selected": None, "passed": None, "failed": None, "generated_at": None},
         "nodes": node_list,
         "edges": edge_list,
+        "relations": verified_relations,
         "runs": [current],
     }
 
@@ -260,15 +414,36 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", default=str(ROOT))
     parser.add_argument("--output-dir", default=str(ROOT / "graph"))
+    parser.add_argument(
+        "--extract-lean-uses",
+        action="store_true",
+        help="run Lean on lean/main.lean to extract exact elaborated direct uses",
+    )
+    parser.add_argument(
+        "--lean-project",
+        default=None,
+        help="Lake project directory for Lean extraction (default: <repo-root>/lean)",
+    )
     args = parser.parse_args()
     repo_root = Path(args.repo_root).resolve()
     output_dir = Path(args.output_dir).resolve()
-    graph = build_graph(repo_root)
+    exact_uses = None
+    relations: list[dict[str, Any]] | None = None
+    if args.extract_lean_uses:
+        lean_project = Path(args.lean_project).resolve() if args.lean_project else repo_root / "lean"
+        exact_uses = extract_lean_uses(repo_root, lean_project, declaration_names(repo_root))
+        relations = load_lean_relations()
+    graph = build_graph(repo_root, exact_uses, relations)
     write_json(output_dir / "proof-graph.json", graph)
+    edge_summary = (
+        f"{graph['counts']['usesEdges']} Lean-use"
+        if exact_uses is not None
+        else f"{graph['counts']['referenceEdges']} source-reference"
+    )
     print(
         f"Wrote {output_dir / 'proof-graph.json'}: "
         f"{graph['counts']['total']} nodes, {graph['counts']['edges']} edges "
-        f"({graph['counts']['referenceEdges']} source-reference), {len(graph['runs'])} runs"
+        f"({edge_summary}, {graph['counts']['relations']} certified relations), {len(graph['runs'])} runs"
     )
     return 0
 

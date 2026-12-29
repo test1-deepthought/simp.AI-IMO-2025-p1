@@ -66,6 +66,7 @@ select{background:var(--bg);color:var(--text);border:1px solid var(--line-2);bor
 .edge.dependsOn{stroke:#6f93ad;stroke-width:1;opacity:.45;stroke-dasharray:4 4}
 .edge.relation{stroke:var(--purple);stroke-width:1.5;opacity:.86}
 .edge.certificate{stroke:var(--lime);stroke-width:1;opacity:.65;stroke-dasharray:2 4}
+.edge.uses{stroke:#7fb2dc;stroke-width:1.45;opacity:.82}
 .edge.reference{stroke:#8ba7be;stroke-width:1.15;opacity:.58;stroke-dasharray:5 4}
 .edge.dim{opacity:.06 !important}
 .node{cursor:pointer;transition:opacity .15s}
@@ -91,7 +92,7 @@ select{background:var(--bg);color:var(--text);border:1px solid var(--line-2);bor
 .legend{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px 12px;max-width:calc(100% - 24px);padding:8px 10px;border:1px solid #2b3d4e;border-radius:10px;background:#08101ae6;backdrop-filter:blur(8px);color:var(--muted);font-size:11px;pointer-events:none}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lime)}
-.legend i.pending{background:var(--amber)} .legend i.refuted{background:var(--coral)} .legend i.relation{width:12px;height:3px;border-radius:2px;background:var(--purple)} .legend i.source{width:12px;height:0;border-top:1px dashed #738596;border-radius:0;background:none}
+.legend i.pending{background:var(--amber)} .legend i.refuted{background:var(--coral)} .legend i.relation{width:12px;height:3px;border-radius:2px;background:var(--purple)} .legend i.uses{width:12px;height:3px;border-radius:2px;background:#7fb2dc} .legend i.source{width:12px;height:0;border-top:1px dashed #8ba7be;border-radius:0;background:none}
 .tooltip{position:absolute;z-index:5;max-width:300px;padding:8px 10px;border:1px solid #3d5368;border-radius:8px;background:#08111bf2;color:var(--text);font-size:12px;box-shadow:0 10px 24px #0008;pointer-events:none}
 .tooltip strong{display:block;color:var(--lime);font:12px ui-monospace,monospace;margin-bottom:2px}
 .tooltip span{color:var(--muted)}
@@ -175,7 +176,7 @@ footer span{margin-right:auto}
       <div class="empty" id="empty" hidden>Select at least one status filter to show the graph.</div>
       <div class="tooltip" id="tooltip" hidden></div>
       <div class="legend" aria-label="Legend">
-        <span><i></i>verified</span><span><i class="pending"></i>pending</span><span><i class="refuted"></i>refuted</span><span><i class="relation"></i>certified relation</span><span><i class="source"></i>source reference</span>
+        <span><i></i>verified</span><span><i class="pending"></i>pending</span><span><i class="refuted"></i>refuted</span><span><i class="relation"></i>certified relation</span><span><i class="uses"></i>Lean use</span><span><i class="source"></i>source reference</span>
       </div>
     </div>
     <aside class="panel" id="panel" aria-live="polite"></aside>
@@ -192,9 +193,9 @@ footer span{margin-right:auto}
   "use strict";
   const COLORS = { verified: "#b5fb78", pending: "#ffcb81", refuted: "#ff948e", superseded: "#7d8b99" };
   const STATUSES = ["verified", "pending", "refuted", "superseded"];
-  const EDGE_KINDS = ["parent", "dependsOn", "relation", "certificate", "reference"];
-  const EDGE_LABELS = { parent: "Parent", dependsOn: "Depends on", relation: "Certified", certificate: "Certificate", reference: "Source refs (approx)" };
-  const DEFAULT_EDGES = new Set(["parent", "dependsOn", "relation", "certificate", "reference"]);
+  const EDGE_KINDS = ["parent", "dependsOn", "relation", "certificate", "uses", "reference"];
+  const EDGE_LABELS = { parent: "Parent", dependsOn: "Depends on", relation: "Certified", certificate: "Certificate", uses: "Lean use", reference: "Source refs (approx)" };
+  const DEFAULT_EDGES = new Set(["parent", "dependsOn", "relation", "certificate", "uses", "reference"]);
   const state = {
     base: null,
     graph: null,
@@ -231,7 +232,7 @@ footer span{margin-right:auto}
   const svg = d3.select("#graph");
   const viewport = svg.append("g").attr("id", "viewport");
   const defs = svg.append("defs");
-  for (const [id, color] of [["arrow-relation", "#d3b4ff"], ["arrow-depends", "#6f93ad"], ["arrow-reference", "#8ba7be"]]) {
+  for (const [id, color] of [["arrow-relation", "#d3b4ff"], ["arrow-depends", "#6f93ad"], ["arrow-uses", "#7fb2dc"], ["arrow-reference", "#8ba7be"]]) {
     defs.append("marker")
       .attr("id", id).attr("viewBox", "0 -4 8 8")
       .attr("refX", 10).attr("refY", 0).attr("markerWidth", 5).attr("markerHeight", 5)
@@ -474,7 +475,7 @@ footer span{margin-right:auto}
     link.exit().remove();
     link.enter().append("line")
       .attr("class", (edge) => `edge ${edge.kind}`)
-      .attr("marker-end", (edge) => edge.kind === "relation" ? "url(#arrow-relation)" : edge.kind === "dependsOn" ? "url(#arrow-depends)" : edge.kind === "reference" ? "url(#arrow-reference)" : null)
+      .attr("marker-end", (edge) => edge.kind === "relation" ? "url(#arrow-relation)" : edge.kind === "dependsOn" ? "url(#arrow-depends)" : edge.kind === "uses" ? "url(#arrow-uses)" : edge.kind === "reference" ? "url(#arrow-reference)" : null)
       .merge(link)
       .attr("x1", (edge) => edge.source.x || 0).attr("y1", (edge) => edge.source.y || 0)
       .attr("x2", (edge) => edge.target.x || 0).attr("y2", (edge) => edge.target.y || 0)
@@ -555,7 +556,7 @@ footer span{margin-right:auto}
     else svg.call(zoom.transform, transform);
   }
 
-  const LAYOUT_EDGES = new Set(["parent", "dependsOn", "relation", "certificate", "reference"]);
+  const LAYOUT_EDGES = new Set(["parent", "dependsOn", "relation", "certificate", "uses", "reference"]);
 
   // Port of the dashboard's target-depth layered layout (src/dashboard/proof-graph.ts):
   // parent-grouped columns, persistent ordering, compact cells, centered bands and
@@ -831,7 +832,7 @@ footer span{margin-right:auto}
       node.x = state.width / 2 + Math.cos(angle) * radius;
       node.y = state.height / 2 + Math.sin(angle) * radius;
     });
-    const forceLinks = links.filter((edge) => edge.kind === "parent" || edge.kind === "dependsOn" || edge.kind === "relation" || edge.kind === "reference");
+    const forceLinks = links.filter((edge) => edge.kind === "parent" || edge.kind === "dependsOn" || edge.kind === "relation" || edge.kind === "uses" || edge.kind === "reference");
     const simulation = d3.forceSimulation(nodes)
       .force("link", d3.forceLink(forceLinks).id((node) => node.id)
         .distance((edge) => edge.kind === "relation" ? 54 : edge.kind === "parent" ? 27 : 21)

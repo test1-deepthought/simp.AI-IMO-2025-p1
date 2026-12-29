@@ -22,8 +22,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build proof graph data
-        run: python3 scripts/build_proof_graph.py --output-dir graph
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache Lake packages
+        uses: actions/cache@v4
+        with:
+          path: lean/.lake/packages
+          key: lake-imo-${{ runner.os }}-${{ hashFiles('lean/lean-toolchain', 'lean/lake-manifest.json') }}
+      - name: Fetch Mathlib cache
+        working-directory: lean
+        run: lake exe cache get
+      - name: Build proof graph data with Lean uses and relation certificates
+        run: python3 scripts/build_proof_graph.py --output-dir graph --extract-lean-uses --lean-project lean
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
