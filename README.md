@@ -1,7 +1,5 @@
 # simp.AI-IMO-2025-p1
 
-<img width="1253" height="829" alt="image" src="https://github.com/user-attachments/assets/05a39230-9fe8-4edc-90a6-b5997ca92f6a" />
-
 ## Note:
 * Fully autonomous AI solution generation
 * No human involvement apart from the initial prompt
